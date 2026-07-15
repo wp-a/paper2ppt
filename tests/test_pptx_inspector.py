@@ -1,7 +1,8 @@
+import importlib.metadata
 import importlib.util
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -82,6 +83,26 @@ def replace_package_text(path: Path, part: str, transform) -> None:
     replacement = transform(original)
     assert replacement != original
     rewrite_package(path, replacements={part: replacement})
+
+
+def corrupt_stored_member_crc(path: Path, member: str) -> None:
+    temporary = path.with_name(f".{path.name}.stored")
+    with zipfile.ZipFile(path) as source, zipfile.ZipFile(
+        temporary, "w", compression=zipfile.ZIP_STORED
+    ) as target:
+        for entry in source.infolist():
+            target.writestr(entry.filename, source.read(entry))
+    os.replace(temporary, path)
+
+    with zipfile.ZipFile(path) as package:
+        entry = package.getinfo(member)
+    archive = bytearray(path.read_bytes())
+    header = entry.header_offset
+    filename_length = int.from_bytes(archive[header + 26 : header + 28], "little")
+    extra_length = int.from_bytes(archive[header + 28 : header + 30], "little")
+    data_offset = header + 30 + filename_length + extra_length
+    archive[data_offset] ^= 0x01
+    path.write_bytes(archive)
 
 
 def add_meaningful_notes(slide, text: str = "Evidence, limitation, and transition.") -> None:
@@ -373,6 +394,93 @@ def test_corrupt_referenced_raster_is_rejected(tmp_path: Path) -> None:
     )
 
 
+def test_corrupt_png_declared_octet_stream_is_still_decoded_and_rejected(
+    tmp_path: Path,
+) -> None:
+    image = tmp_path / "figure.png"
+    Image.new("RGB", (32, 24), "white").save(image)
+    deck = tmp_path / "disguised-corrupt-image.pptx"
+    make_deck(deck, image=image)
+    media = package_part(deck, "ppt/media/")
+
+    def disguise_png_content_type(xml: bytes) -> bytes:
+        return xml.replace(
+            b'Extension="png" ContentType="image/png"',
+            b'Extension="png" ContentType="application/octet-stream"',
+        )
+
+    with zipfile.ZipFile(deck) as package:
+        content_types = package.read("[Content_Types].xml")
+    disguised_types = disguise_png_content_type(content_types)
+    assert disguised_types != content_types
+    rewrite_package(
+        deck,
+        replacements={
+            "[Content_Types].xml": disguised_types,
+            media: b"not a valid PNG",
+        },
+    )
+
+    result = run_inspector(deck)
+
+    assert result.returncode == 1
+    errors = result_json(result)["errors"]
+    assert any(
+        "image relationship" in error.lower()
+        and "application/octet-stream" in error
+        for error in errors
+    )
+    assert any(
+        media in error and "not a valid raster image" in error.lower()
+        for error in errors
+    )
+
+
+def test_image_relationship_cannot_target_an_existing_notes_part(
+    tmp_path: Path,
+) -> None:
+    image = tmp_path / "figure.png"
+    Image.new("RGB", (32, 24), "white").save(image)
+    deck = tmp_path / "image-to-notes.pptx"
+    make_deck(deck, image=image)
+    media = package_part(deck, "ppt/media/")
+    notes = package_part(deck, "ppt/notesSlides/notesSlide")
+    rels = "ppt/slides/_rels/slide1.xml.rels"
+    with zipfile.ZipFile(deck) as package:
+        relationships = package.read(rels)
+    retargeted = relationships.replace(
+        f"../media/{PurePosixPath(media).name}".encode("utf-8"),
+        f"../notesSlides/{PurePosixPath(notes).name}".encode("utf-8"),
+    )
+    assert retargeted != relationships
+    rewrite_package(
+        deck,
+        remove={media},
+        replacements={rels: retargeted},
+    )
+
+    result = run_inspector(deck)
+
+    assert result.returncode == 1
+    assert any(
+        "image relationship" in error.lower()
+        and notes in error
+        and "incompatible" in error.lower()
+        for error in result_json(result)["errors"]
+    )
+
+
+def test_crc_corruption_is_reported_before_xml_reads(tmp_path: Path) -> None:
+    deck = tmp_path / "bad-crc.pptx"
+    make_deck(deck)
+    corrupt_stored_member_crc(deck, "[Content_Types].xml")
+
+    result = run_inspector(deck)
+
+    assert result.returncode == 1
+    assert any("CRC" in error for error in result_json(result)["errors"])
+
+
 def test_image_format_not_decoded_by_pillow_has_controlled_warning(
     tmp_path: Path,
 ) -> None:
@@ -599,6 +707,24 @@ def test_group_children_are_inspected_recursively(tmp_path: Path) -> None:
     assert result.returncode == 1
     findings = result_json(result)["out_of_bounds"]
     assert any(finding["shape"] == "Grouped evidence label" for finding in findings)
+
+
+def test_group_coordinate_adapter_matches_python_pptx_1_0_2() -> None:
+    module = load_inspector_module()
+    assert importlib.metadata.version("python-pptx") == "1.0.2"
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    group = slide.shapes.add_group_shape()
+    group.shapes.add_textbox(
+        Inches(2), Inches(3), Inches(1), Inches(0.5)
+    )
+
+    offset_x, offset_y, extent_width, extent_height = (
+        module._group_child_coordinates(group)
+    )
+
+    assert (offset_x, offset_y) == (Inches(2), Inches(3))
+    assert (extent_width, extent_height) == (Inches(1), Inches(0.5))
 
 
 def test_missing_notes_warn_by_default_and_error_when_required(tmp_path: Path) -> None:

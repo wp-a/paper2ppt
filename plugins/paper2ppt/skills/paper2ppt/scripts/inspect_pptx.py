@@ -43,6 +43,12 @@ RASTER_EXTENSIONS = {
     ".tiff",
     ".webp",
 }
+SLIDE_CONTENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+)
+NOTES_CONTENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"
+)
 
 Matrix = tuple[float, float, float, float, float, float]
 IDENTITY: Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
@@ -156,15 +162,9 @@ def _validate_content_type_coverage(
     for part in sorted(names):
         expected: str | None = None
         if SLIDE_PART.fullmatch(part):
-            expected = (
-                "application/vnd.openxmlformats-officedocument."
-                "presentationml.slide+xml"
-            )
+            expected = SLIDE_CONTENT_TYPE
         elif NOTES_PART.fullmatch(part):
-            expected = (
-                "application/vnd.openxmlformats-officedocument."
-                "presentationml.notesSlide+xml"
-            )
+            expected = NOTES_CONTENT_TYPE
         elif part == "ppt/presentation.xml":
             expected = (
                 "application/vnd.openxmlformats-officedocument."
@@ -214,10 +214,64 @@ def _resolve_internal_target(source_dir: str, target: str) -> str:
     return normalized
 
 
+def _relationship_target_compatible(
+    kind: str, target: str, content_type: str | None
+) -> tuple[bool, str | None]:
+    embedded_media = target.startswith("ppt/media/")
+    if kind == "slide":
+        compatible = (
+            bool(SLIDE_PART.fullmatch(target))
+            and content_type == SLIDE_CONTENT_TYPE
+        )
+        expectation = f"a slide part with content type '{SLIDE_CONTENT_TYPE}'"
+    elif kind == "notesSlide":
+        compatible = (
+            bool(NOTES_PART.fullmatch(target))
+            and content_type == NOTES_CONTENT_TYPE
+        )
+        expectation = f"a notesSlide part with content type '{NOTES_CONTENT_TYPE}'"
+    elif kind == "image":
+        compatible = embedded_media and bool(
+            content_type and content_type.startswith("image/")
+        )
+        expectation = "an embedded ppt/media/* part with an image/* content type"
+    elif kind == "audio":
+        compatible = embedded_media and bool(
+            content_type
+            and (
+                content_type.startswith("audio/")
+                or content_type == "application/octet-stream"
+            )
+        )
+        expectation = "an embedded audio part with a non-XML audio content type"
+    elif kind == "video":
+        compatible = embedded_media and bool(
+            content_type
+            and (
+                content_type.startswith("video/")
+                or content_type == "application/octet-stream"
+            )
+        )
+        expectation = "an embedded video part with a non-XML video content type"
+    elif kind == "media":
+        compatible = embedded_media and bool(
+            content_type
+            and not content_type.endswith("+xml")
+            and content_type not in {"application/xml", "text/xml"}
+            and not content_type.startswith("text/")
+        )
+        expectation = "an embedded media part with a non-XML content type"
+    else:
+        return True, None
+    return compatible, expectation
+
+
 def _validate_relationships(
-    package: zipfile.ZipFile, names: set[str]
+    package: zipfile.ZipFile,
+    names: set[str],
+    content_types: dict[str, str],
 ) -> tuple[dict[str, set[str]], list[str]]:
-    references = {"slide": set(), "notes": set(), "media": set()}
+    references = {"slide": set(), "notes": set(), "media": set(), "image": set()}
     errors: list[str] = []
     for rels_path in sorted(name for name in names if name.endswith(".rels")):
         try:
@@ -277,12 +331,33 @@ def _validate_relationships(
                     f"Relationship '{rel_id}' in '{rels_path}' targets missing "
                     f"package part '{resolved}'."
                 )
-            if kind == "slide" and source == "ppt/presentation.xml":
+            compatible, expectation = _relationship_target_compatible(
+                kind, resolved, content_types.get(resolved)
+            )
+            if not compatible:
+                errors.append(
+                    f"{kind} relationship '{rel_id}' in '{rels_path}' has "
+                    f"incompatible target '{resolved}' with content type "
+                    f"'{content_types.get(resolved) or '[missing]'}'; expected "
+                    f"{expectation}."
+                )
+            if compatible and kind == "slide" and source == "ppt/presentation.xml":
                 references["slide"].add(resolved)
-            elif kind == "notesSlide" and source is not None and SLIDE_PART.fullmatch(source):
+            elif (
+                compatible
+                and kind == "notesSlide"
+                and source is not None
+                and SLIDE_PART.fullmatch(source)
+            ):
                 references["notes"].add(resolved)
-            elif kind in {"image", "audio", "video", "media"}:
+            elif (
+                kind in {"image", "audio", "video", "media"}
+                and resolved in names
+                and resolved.startswith("ppt/media/")
+            ):
                 references["media"].add(resolved)
+                if kind == "image":
+                    references["image"].add(resolved)
     return references, errors
 
 
@@ -307,11 +382,7 @@ def _validate_images(
 ) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
-    image_parts = [
-        part
-        for part in sorted(media_parts)
-        if content_types.get(part, "").startswith("image/")
-    ]
+    image_parts = sorted(set(media_parts))
     raster_parts = [
         part
         for part in image_parts
@@ -402,13 +473,15 @@ def _inspect_package(path: Path, result: dict[str, Any]) -> bool:
         content_types, content_errors = _validate_content_type_coverage(
             names, defaults, overrides
         )
-        references, relationship_errors = _validate_relationships(package, names)
+        references, relationship_errors = _validate_relationships(
+            package, names, content_types
+        )
         result["errors"].extend(content_errors)
         result["errors"].extend(relationship_errors)
         result["errors"].extend(_validate_orphans(names, references))
         image_errors, image_warnings = _validate_images(
             package,
-            (name for name in names if name.startswith("ppt/media/")),
+            references["image"],
             content_types,
         )
         result["errors"].extend(image_errors)
@@ -482,10 +555,7 @@ def _visual_aabb(shape: Any, parent: Matrix) -> tuple[float, float, float, float
 
 def _group_child_transform(group: Any, parent: Matrix) -> Matrix:
     left, top, width, height, rotation = _shape_geometry(group)
-    child_offset = group._element.chOff
-    child_extent = group._element.chExt
-    child_width = float(child_extent.cx)
-    child_height = float(child_extent.cy)
+    child_x, child_y, child_width, child_height = _group_child_coordinates(group)
     if child_width <= 0 or child_height <= 0:
         raise ValueError("group child coordinate extent is zero or negative")
     scale_x = width / child_width
@@ -495,11 +565,23 @@ def _group_child_transform(group: Any, parent: Matrix) -> Matrix:
         0.0,
         0.0,
         scale_y,
-        left - float(child_offset.x) * scale_x,
-        top - float(child_offset.y) * scale_y,
+        left - child_x * scale_x,
+        top - child_y * scale_y,
     )
     group_rotation = _rotation(rotation, left + width / 2, top + height / 2)
     return _compose(parent, _compose(group_rotation, child_map))
+
+
+def _group_child_coordinates(group: Any) -> tuple[float, float, float, float]:
+    """Isolate the python-pptx 1.0.2 private group transform interface."""
+    child_offset = group._element.chOff
+    child_extent = group._element.chExt
+    return (
+        float(child_offset.x),
+        float(child_offset.y),
+        float(child_extent.cx),
+        float(child_extent.cy),
+    )
 
 
 def _overflow_finding(
