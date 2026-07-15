@@ -184,6 +184,49 @@ def test_plugin_manifest_semantic_contract_is_validated(
 
 
 @pytest.mark.parametrize(
+    ("relative", "root_value"),
+    (
+        ("plugins/paper2ppt/.codex-plugin/plugin.json", []),
+        ("plugins/paper2ppt/.codex-plugin/plugin.json", "paper2ppt"),
+        ("plugins/paper2ppt/.codex-plugin/plugin.json", None),
+        ("plugins/paper2ppt/.claude-plugin/plugin.json", []),
+        ("plugins/paper2ppt/.claude-plugin/plugin.json", "paper2ppt"),
+        ("plugins/paper2ppt/.claude-plugin/plugin.json", None),
+    ),
+)
+def test_plugin_manifest_root_must_be_a_json_object(
+    valid_repo: Path, validator, relative: str, root_value
+) -> None:
+    path = valid_repo / relative
+    path.write_text(json.dumps(root_value), encoding="utf-8")
+
+    findings = validator.validate_repository(valid_repo)
+
+    assert "plugin.manifest" in codes(findings)
+    matching = [finding for finding in findings if finding["code"] == "plugin.manifest"]
+    assert len(matching) == 1
+    assert matching[0]["path"] == relative
+
+
+@pytest.mark.parametrize("mode", ("malformed", "missing"))
+def test_plugin_manifest_parse_failures_are_not_duplicated(
+    valid_repo: Path, validator, mode: str
+) -> None:
+    path = valid_repo / "plugins/paper2ppt/.codex-plugin/plugin.json"
+    if mode == "malformed":
+        path.write_text("{", encoding="utf-8")
+        expected_code = "json.malformed"
+    else:
+        path.unlink()
+        expected_code = "file.unreadable"
+
+    findings = validator.validate_repository(valid_repo)
+
+    assert sum(finding["code"] == expected_code for finding in findings) == 1
+    assert "plugin.manifest" not in codes(findings)
+
+
+@pytest.mark.parametrize(
     ("relative", "forbidden_key"),
     (
         ("plugins/paper2ppt/.codex-plugin/plugin.json", "agents"),

@@ -362,7 +362,16 @@ def validate_plugin_metadata(root: Path) -> list[dict[str, str]]:
     for relative, expected_skills, expected_schema in manifests:
         data, json_errors = _read_json(root / relative)
         errors.extend(json_errors)
+        if json_errors:
+            continue
         if not isinstance(data, dict):
+            errors.append(
+                finding(
+                    "plugin.manifest",
+                    relative,
+                    "plugin manifest root must be a JSON object",
+                )
+            )
             continue
         if data.get("name") != "paper2ppt":
             errors.append(finding("release.identity", relative, "manifest name must be paper2ppt"))
