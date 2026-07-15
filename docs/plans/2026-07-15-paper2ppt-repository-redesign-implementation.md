@@ -151,6 +151,7 @@ def test_skill_frontmatter_matches_agent_skills_contract() -> None:
     assert metadata["name"] == "paper2ppt"
     assert 1 <= len(metadata["description"]) <= 1024
     assert len(body.splitlines()) <= 300
+    assert len(body.split()) <= 700
 
 
 def test_skill_description_has_precise_positive_and_negative_scope() -> None:
@@ -224,7 +225,7 @@ Frontmatter requirements:
 ---
 name: paper2ppt
 description: >-
-  Use this skill when the user wants to turn a scientific or academic paper into an editable PowerPoint presentation for a journal club, group meeting, lab meeting, paper sharing, thesis seminar, or research talk. Accept PDFs, DOI/PMID/arXiv identifiers, paper URLs, article text, abstracts with figure legends, reading notes, and user PPTX templates; build an evidence-grounded narrative with source-linked figures, speaker notes, and PPTX quality checks. Default to Simplified Chinese unless the user requests another language. Not for general-purpose slide decks, business presentations, or image-to-editable-PPT reconstruction.
+  Use when a user wants an editable PowerPoint or PPTX made from a scientific or academic paper, paper PDF, DOI, PMID, arXiv link, article text, abstract with figure legends, or research notes for a journal club, group meeting, lab meeting, paper sharing, thesis seminar, or research talk; also when they ask for 论文转PPT, 文献汇报, 组会PPT, or 论文解读PPT. Not for general-purpose slide decks, business presentations, slide-image reconstruction, or paper-search-only requests.
 ---
 ```
 
