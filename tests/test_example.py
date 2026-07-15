@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -6,6 +7,7 @@ import sys
 
 from PIL import Image, ImageStat
 from pptx import Presentation
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,26 @@ def _slide_text(slide) -> str:
 
 def _meaningful_notes(slide) -> str:
     return slide.notes_slide.notes_text_frame.text.strip()
+
+
+def _manifest_assets(manifest: str) -> list[dict[str, str]]:
+    records = []
+    for section in re.split(r"(?m)^## Asset \d+\s*$", manifest)[1:]:
+        fields = dict(re.findall(r"(?m)^- ([^:]+): (.+)$", section))
+        records.append(fields)
+    return records
+
+
+def _embedded_media() -> dict[str, set[int]]:
+    media: dict[str, set[int]] = {}
+    presentation = Presentation(DECK)
+    for slide_number, slide in enumerate(presentation.slides, start=1):
+        for relationship in slide.part.rels.values():
+            if relationship.is_external or relationship.reltype != RT.IMAGE:
+                continue
+            digest = hashlib.sha256(relationship.target_part.blob).hexdigest()
+            media.setdefault(digest, set()).add(slide_number)
+    return media
 
 
 def test_example_source_has_explicit_open_license_metadata() -> None:
@@ -91,10 +113,13 @@ def test_example_deck_passes_packaged_inspector_with_required_notes() -> None:
 
 def test_asset_manifest_traces_every_used_asset() -> None:
     manifest = (OUTPUT / "asset_manifest.md").read_text(encoding="utf-8")
-    sections = re.split(r"(?m)^## Asset \d+\s*$", manifest)[1:]
+    assets = _manifest_assets(manifest)
+    embedded_media = _embedded_media()
 
-    assert sections
-    for section in sections:
+    assert assets
+    assert len(assets) == len(embedded_media)
+    assert {asset["SHA-256"] for asset in assets} == set(embedded_media)
+    for asset in assets:
         for field in (
             "Filename",
             "Source URL",
@@ -105,9 +130,13 @@ def test_asset_manifest_traces_every_used_asset() -> None:
             "License",
             "SHA-256",
         ):
-            assert re.search(rf"(?m)^- {re.escape(field)}: \S", section), field
-        assert "https://" in section
-        assert "CC BY 4.0" in section
+            assert asset.get(field, "").strip(), field
+        assert asset["Source URL"].startswith("https://")
+        assert "CC BY 4.0" in asset["License"]
+        destination_slides = {
+            int(number) for number in re.findall(r"\d+", asset["Destination slide"])
+        }
+        assert destination_slides == embedded_media[asset["SHA-256"]]
 
 
 def test_qa_report_records_all_three_gates_and_every_slide_reviewed() -> None:
