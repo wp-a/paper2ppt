@@ -28,13 +28,19 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Install Agent Skills reference validator
+        if: matrix.python-version == '3.12'
         run: pip install "git+https://github.com/agentskills/agentskills.git#subdirectory=skills-ref"
 
       - name: Validate repository
         run: |
           python scripts/sync_plugin.py --check
           python scripts/validate_repo.py
-          skills-ref validate "$PWD"
+
+      - name: Validate Agent Skills packages
+        if: matrix.python-version == '3.12'
+        run: |
+          ln -s "$PWD" "$RUNNER_TEMP/paper2ppt"
+          skills-ref validate "$RUNNER_TEMP/paper2ppt"
           skills-ref validate plugins/paper2ppt/skills/paper2ppt
 
       - name: Run tests

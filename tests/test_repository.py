@@ -31,6 +31,15 @@ def test_ci_runs_the_deterministic_repository_contract() -> None:
     assert "actions/checkout@v6" in uses
     assert "actions/setup-python@v6" in uses
 
+    skills_ref_steps = [
+        step for step in job["steps"] if "Agent Skills" in step.get("name", "")
+    ]
+    assert len(skills_ref_steps) == 2
+    assert all(
+        step.get("if") == "matrix.python-version == '3.12'"
+        for step in skills_ref_steps
+    )
+
     commands = {
         line.strip()
         for step in job["steps"]
@@ -42,7 +51,8 @@ def test_ci_runs_the_deterministic_repository_contract() -> None:
         'pip install "git+https://github.com/agentskills/agentskills.git#subdirectory=skills-ref"',
         "python scripts/sync_plugin.py --check",
         "python scripts/validate_repo.py",
-        'skills-ref validate "$PWD"',
+        'ln -s "$PWD" "$RUNNER_TEMP/paper2ppt"',
+        'skills-ref validate "$RUNNER_TEMP/paper2ppt"',
         "skills-ref validate plugins/paper2ppt/skills/paper2ppt",
         "pytest -q",
     ):

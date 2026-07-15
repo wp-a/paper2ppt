@@ -40,7 +40,7 @@ python scripts/inspect_pptx.py examples/output/paper2ppt-example-zh.pptx --requi
 
 `validate_repo.py` 校验 Skill frontmatter、引用、客户端 manifest、marketplace、版本、插件镜像、遗留标识和文档策略。`inspect_pptx.py` 只证明 PPTX 的包结构、关系、素材、讲稿和明显边界合理；它不能替代 content QA 或 visual QA。
 
-GitHub Actions 在 push 与 pull request 上用 Python 3.10 和 3.12 运行确定性门禁。需要在本地复现完整 CI 时，另建临时虚拟环境并安装官方 Agent Skills reference validator：
+GitHub Actions 在 push 与 pull request 上用 Python 3.10 和 3.12 运行仓库校验与 pytest。官方 `skills-ref` 要求 Python 3.11+，因此 Skill reference validation 只在 3.12 job 运行。需要在本地复现完整 CI 时，另建 Python 3.11+ 临时虚拟环境：
 
 ```bash
 python3 -m venv /tmp/paper2ppt-ci
@@ -48,14 +48,16 @@ python3 -m venv /tmp/paper2ppt-ci
 /tmp/paper2ppt-ci/bin/pip install "git+https://github.com/agentskills/agentskills.git#subdirectory=skills-ref"
 /tmp/paper2ppt-ci/bin/python scripts/sync_plugin.py --check
 /tmp/paper2ppt-ci/bin/python scripts/validate_repo.py
-/tmp/paper2ppt-ci/bin/skills-ref validate "$PWD"
+mkdir -p /tmp/paper2ppt-ci-root
+ln -s "$PWD" /tmp/paper2ppt-ci-root/paper2ppt
+/tmp/paper2ppt-ci/bin/skills-ref validate /tmp/paper2ppt-ci-root/paper2ppt
 /tmp/paper2ppt-ci/bin/skills-ref validate plugins/paper2ppt/skills/paper2ppt
 /tmp/paper2ppt-ci/bin/pytest -q
 ```
 
 CI 不调用模型 API，也不安装 LibreOffice、Poppler 等渲染器。示例视觉 QA 仍按“刷新真实示例”中的本地流程执行。
 
-根 Skill 使用绝对 `$PWD` 传给 `skills-ref`，因为 0.1.0 版校验器会把字面量 `.` 的目录名解析为空；这仍会执行完整校验，并保留 `paper2ppt` 目录名一致性检查。请从名为 `paper2ppt` 的仓库根目录运行该命令。
+根 Skill 通过名为 `paper2ppt` 的临时符号链接传给 `skills-ref`。这避开 0.1.0 对字面量 `.` 的空目录名解析，也不依赖 checkout 目录是否已随 GitHub 仓库改名，同时保留 Skill 名称与目录名一致性检查。
 
 修改 trigger description 或执行规则后，还要运行 `docs/evaluation.md` 中的人工 forward evaluation。不要把带预期答案的 primed probe 当成盲测结果。
 
