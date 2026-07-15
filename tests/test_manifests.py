@@ -272,3 +272,49 @@ def test_sync_rejects_packaged_target_ancestor_symlink(
             sync_plugin.sync(root)
     finally:
         assert not expected_external_target.exists()
+
+
+def _prepare_blocked_destination_parent(root: Path) -> tuple[Path, Path]:
+    root.mkdir()
+    (root / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
+    nested_reference = root / "references" / "nested" / "workflow.md"
+    nested_reference.parent.mkdir(parents=True)
+    nested_reference.write_text("canonical reference\n", encoding="utf-8")
+
+    target = root / "plugins" / "paper2ppt" / "skills" / "paper2ppt"
+    (target / "references").mkdir(parents=True)
+    packaged_skill = target / "SKILL.md"
+    packaged_skill.write_text("stale skill\n", encoding="utf-8")
+    blocking_parent = target / "references" / "nested"
+    blocking_parent.write_text("blocking sentinel\n", encoding="utf-8")
+    return packaged_skill, blocking_parent
+
+
+def test_sync_rejects_non_directory_destination_parent_without_partial_mutation(
+    tmp_path: Path, sync_plugin
+) -> None:
+    root = tmp_path / "repo"
+    packaged_skill, blocking_parent = _prepare_blocked_destination_parent(root)
+
+    try:
+        with pytest.raises(RuntimeError, match="unsafe non-directory"):
+            sync_plugin.sync(root)
+    finally:
+        assert packaged_skill.read_text(encoding="utf-8") == "stale skill\n"
+        assert blocking_parent.read_text(encoding="utf-8") == "blocking sentinel\n"
+
+
+def test_sync_cli_returns_exit_two_for_non_directory_destination_parent(
+    tmp_path: Path, sync_plugin, capsys
+) -> None:
+    root = tmp_path / "repo"
+    packaged_skill, blocking_parent = _prepare_blocked_destination_parent(root)
+
+    result = sync_plugin.main([], root=root)
+
+    captured = capsys.readouterr()
+    assert result == 2
+    assert captured.out == ""
+    assert "Paper2PPT sync error: unsafe non-directory" in captured.err
+    assert packaged_skill.read_text(encoding="utf-8") == "stale skill\n"
+    assert blocking_parent.read_text(encoding="utf-8") == "blocking sentinel\n"

@@ -115,6 +115,7 @@ def _validate_packaged_tree(
                 _validate_path(path, target, root, "packaged")
 
     for destination in desired:
+        _validate_directory_chain(destination.parent, target, root, "packaged")
         _validate_path(destination, target, root, "packaged")
         if destination.exists() and not destination.is_file():
             raise SyncSafetyError(
@@ -187,7 +188,7 @@ def sync(root: Path, *, check: bool = False) -> list[str]:
     return changes
 
 
-def main() -> int:
+def main(argv: list[str] | None = None, *, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Synchronize the canonical Paper2PPT Skill into the plugin package."
     )
@@ -196,10 +197,10 @@ def main() -> int:
         action="store_true",
         help="Report drift without modifying files.",
     )
-    args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
+    args = parser.parse_args(argv)
+    sync_root = root if root is not None else Path(__file__).resolve().parents[1]
     try:
-        changes = sync(root, check=args.check)
+        changes = sync(sync_root, check=args.check)
     except SyncSafetyError as error:
         print(f"Paper2PPT sync error: {error}", file=sys.stderr)
         return 2
