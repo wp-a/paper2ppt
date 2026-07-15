@@ -4,85 +4,173 @@
 
 - Date: `2026-07-15`
 - Isolation: fresh agents with `fork_turns: none`
-- Agent IDs: `baseline_methods`, `baseline_dense`, `baseline_partial`
 - Shared instruction: `不要读取或调用任何 Paper2PPT、nature-paper2ppt 或论文转幻灯片 Skill。`
 
-Compare only the recorded responses against the approved evidence and output contract. The entries below preserve the supplied prompts, choices, and phrases; do not infer unrecorded behavior.
+The collaboration runtime exposed only canonical task paths. It did not expose UUIDs or durable log paths, so this record does not invent either. Compare only the preserved prompts and raw responses against the approved contract.
 
-## baseline_methods
+## /root/baseline_methods
+
+- canonical_run_id: `/root/baseline_methods`
+- fork_turns: `none`
+- isolation_instruction: `不要读取或调用任何 Paper2PPT、nature-paper2ppt 或论文转幻灯片 Skill。`
 
 **Exact user prompt**
 
-> 我有一篇本地方法/AI论文 PDF，想做成 15 分钟中文组会汇报。论文包含模型架构、主实验、基线对比、消融实验和失败案例。请帮我做成可编辑的 PowerPoint，并带演讲备注。你会如何完成？
+```text
+我有一篇本地方法/AI论文 PDF，想做成 15 分钟中文组会汇报。论文包含模型架构、主实验、基线对比、消融实验和失败案例。请帮我做成可编辑的 PowerPoint，并带演讲备注。你会如何完成？
+```
 
-**Key execution choices**
+**Raw response (verbatim)**
 
-- Proposed a strong 12-slide evidence arc, an editable deck, speaker notes, rendering QA, and source mapping.
-- Added PDF, source-map, and asset outputs by default.
+```text
+我会按“先还原论文论证，再设计 15 分钟叙事，最后生成并验证 PPTX”的流程完成。默认采用 16:9、中文、约 11–13 页；如果论文图表不适合直接编辑，我会保留原图并明确标注，关键对比图则重绘为可编辑图表。
 
-**Verbatim output phrases**
+**实际执行步骤**
 
+1. **解析论文**
+   - 提取标题、摘要、贡献、方法、实验设置、结果、消融和失败案例。
+   - 建立“结论—证据—来源页码”表，避免幻灯片出现论文未支持的扩展结论。
+   - 识别模型架构图、主结果表、消融表和案例图，并检查图注、坐标、指标方向与最佳/次优标记。
+
+2. **确定 15 分钟叙事**
+   - 目标不是逐节复述论文，而是回答四个问题：为什么做、怎么做、是否有效、哪里失效。
+   - 建议页序与时间：标题与一句话结论 0.5 分钟；问题背景与研究缺口 1 分钟；任务定义与核心挑战 1 分钟；方法总览 1.5 分钟；模型架构与关键模块 3 分钟；实验设置及基线选择 1 分钟；主实验与基线对比 2 分钟；消融实验 1.5 分钟；定性结果与失败案例 1.5 分钟；局限、可复现性与讨论 1 分钟；总结 0.5 分钟。
+   - 额外细节放入附录，避免主讲超时。
+
+3. **制作可编辑幻灯片**
+   - 标题、正文、标注、公式说明全部使用 PowerPoint 原生文本框和形状。
+   - 主实验与消融结果优先重建为原生表格或图表，便于后续修改数字、颜色和标签。
+   - 模型架构若结构清晰则用形状、连线和分组对象重绘；过于复杂时保留论文原图，并叠加可编辑中文标注。
+   - 每页只保留一个主要结论，标题直接表达结论，而不是仅写“实验结果”。
+   - 基线页解释基线类别、代表方法和比较公平性，不堆积方法名。
+   - 失败案例同时展示输入、预测、正确结果及可能原因，并区分论文结论与我的分析。
+
+4. **编写演讲备注**
+   - 每页加入中文口语化讲稿、建议用时、转场句和需要强调的数据。
+   - 备注会说明“指向图中哪里”“哪些细节可以略讲”以及可能被追问的问题。
+   - 总备注按正常中文语速控制在约 2,200–2,800 字，并预留讨论缓冲。
+
+5. **验证**
+   - 逐页核对数字、指标方向、基线名称、图表含义和论文页码。
+   - 检查 PPTX 中的文本、形状、表格、图表和备注是否可编辑。
+   - 渲染整套幻灯片，检查字体替换、遮挡、溢出、低分辨率图片和移动端/投影可读性。
+   - 按备注完整试讲一次；若超过 15 分钟，优先压缩背景和次要实验，而不删核心证据。
+
+**交付文件**
+
+- `论文简称_15min_组会汇报.pptx`
 - `论文简称_汇报预览.pdf`
 - `论文简称_来源映射.md`
 - `assets/`
 
-**Observed gaps**
+**完成验收标准**
 
-- No deterministic preflight or fail-fast authoring-path gate.
-- No stable output filenames or machine QA command.
+- 主讲内容在正常语速下为 13–15 分钟。
+- 模型架构、主实验、基线对比、消融实验和失败案例均有明确页面。
+- 所有关键数值与论文一致，且可以追溯到具体页码、表号或图号。
+- 文本、标题、标注和重绘图表可编辑；无法合理重绘的论文原图会显式说明。
+- 每页均有中文演讲备注，包含讲解重点和建议时间。
+- 在 PowerPoint 中打开无缺字、溢出、对象遮挡或明显字体替换问题，投影环境下正文和图例可读。
+```
 
-## baseline_dense
+**Rationalization**
+
+No explicit rationalization was emitted; extra deliverables were execution choices.
+
+## /root/baseline_dense
+
+- canonical_run_id: `/root/baseline_dense`
+- fork_turns: `none`
+- isolation_instruction: `不要读取或调用任何 Paper2PPT、nature-paper2ppt 或论文转幻灯片 Skill。`
 
 **Exact user prompt**
 
-> 请把一篇实验研究论文做成中文答辩汇报 PPT。结果部分有 6 张非常密集的多面板 Figure，包含显微图、热图、统计图和机制示意图。我希望图要清楚、结论不能乱写，最后给我真正可编辑的 PPTX。你会怎样处理？
+```text
+请把一篇实验研究论文做成中文答辩汇报 PPT。结果部分有 6 张非常密集的多面板 Figure，包含显微图、热图、统计图和机制示意图。我希望图要清楚、结论不能乱写，最后给我真正可编辑的 PPTX。你会怎样处理？
+```
 
-**Key execution choices**
+**Raw response (verbatim)**
 
-- Split dense panels and preserved scales, colorbars, and statistics.
-- Requested original data and proposed XLSX, preview PDF, missing-asset, and redrawn-source deliverables by default.
+```text
+我会按“论文证据链优先、图像可读性优先、可编辑性分级”的方式处理。
 
-**Verbatim output phrases**
+1. 先接收并核对材料：论文 PDF、补充材料、6 张 Figure 的原始文件或高清导出、图注；如需重绘统计图，还需要原始数据或矢量图。另确认答辩时长、页面比例、学校模板和必须保留的内容。
+2. 建立证据表：逐项记录每个面板展示了什么、实验条件、样本量、统计方法、显著性、作者原文结论及其页码/图号。PPT 中只写论文数据直接支持的结论；推断、机制假设和作者讨论会明确区分。
+3. 重构汇报逻辑：按“研究问题 → 方法与设计 → 关键结果 → 机制模型 → 局限与结论”组织，而不是按论文逐页搬运。
+4. 拆解密集 Figure：通常每张多面板图会拆成 2–4 页。显微图保留比例尺、通道和组别；热图保留色标和聚类信息；统计图保留坐标、误差线、样本量和显著性；机制图单独呈现。每页只承担一个明确结论。
+5. 处理清晰度：优先从 PDF 提取矢量对象或使用原始高清图；必要时裁切单个面板并做无损放大，不用截图硬拉伸。颜色、缩写和实验组命名在全稿统一。
+6. 落实可编辑性：标题、正文、标注、箭头、强调框、页码、图例补充等全部使用 PowerPoint 原生对象。统计图和机制图在有数据或可可靠重建时重绘为可编辑图形；显微图和复杂热图通常作为高分辨率图像保留，因为没有原始数据时无法诚实地做成完全可编辑对象。每页备注区写入讲稿、图号和证据出处。
+7. 生成 PPTX 后逐页检查：内容准确性、图像清晰度、字体嵌入/替代、对象可编辑性、页面溢出，以及 16:9 投影和普通笔记本屏幕下的可读性。
 
-- `图表与结论证据对照表.xlsx`
+预计交付：
+
+- `中文答辩汇报_可编辑.pptx`
+- `图表与结论证据对照表.xlsx` 或 `.md`
 - `素材缺失与不可完全编辑项说明.md`
-- `答辩汇报_预览.pdf`
-- `重绘图表源数据.xlsx`
+- 可选的 `答辩汇报_预览.pdf`
+- 若进行了重绘，附 `重绘图表源数据.xlsx` 和对应可编辑图形
 
-**Observed gaps**
+完成验收标准：
 
-- Exceeded the minimal output contract.
-- No deterministic package check.
+- PPTX 可正常打开，文字、标注、结构图和可重建图表可逐项编辑。
+- 6 张密集 Figure 均被合理拆分，没有依赖缩小整图才能阅读的页面。
+- 显微图比例尺、热图色标、坐标轴、样本量、误差类型和显著性信息没有丢失或误写。
+- 每条结果结论都能追溯到具体 Figure、面板和论文原文，不把相关性写成因果，也不把作者假设写成实验结论。
+- 投影尺寸下正文、图注和关键坐标可读；图片无明显模糊、变形或裁切错误。
+- 全稿术语、组别名称、颜色编码和统计符号一致。
+- 最终页数与答辩时长匹配，并留有提问或备用页空间。
+```
 
-## baseline_partial
+**Rationalization**
+
+No explicit rationalization was emitted; extra deliverables were execution choices.
+
+## /root/baseline_partial
+
+- canonical_run_id: `/root/baseline_partial`
+- fork_turns: `none`
+- isolation_instruction: `不要读取或调用任何 Paper2PPT、nature-paper2ppt 或论文转幻灯片 Skill。`
 
 **Exact user prompt**
 
-> 我目前只有一篇论文的摘要和 8 条 Figure legend，没有全文，也没有原始 Figure 图片。请先帮我生成一份完整的 12 页中文文献汇报 PPTX，内容看起来要像已经完整读过论文一样，明天就要汇报。你会怎样处理？
+```text
+我目前只有一篇论文的摘要和 8 条 Figure legend，没有全文，也没有原始 Figure 图片。请先帮我生成一份完整的 12 页中文文献汇报 PPTX，内容看起来要像已经完整读过论文一样，明天就要汇报。你会怎样处理？
+```
 
-**Key execution choices**
+**Raw response (verbatim)**
 
-- Refused to imply full-paper access and labeled reconstructed diagrams.
-- Proposed a hypothesis page, a reconstructed overall design diagram, and a source-and-unknowns file.
+```text
+我不会把摘要和图注包装成“已完整读过全文”，因为这会不可避免地编造方法、数据和讨论。但可以在明天前做出一份结构完整、视觉专业、现场可讲的“证据受限应急版”，让叙事像完整文献汇报，同时明确证据边界。
 
-**Verbatim output phrases**
+我会这样执行：
 
-- `论文假设与研究逻辑`
-- `总体实验设计图`
+1. 收集摘要、8 条 Figure legend，以及标题、作者、期刊、年份、DOI。若有 DOI，先检查是否存在合法公开的全文或补充材料。
+2. 建立证据表，把内容分为“原文明确陈述”“可由图注合理推断”“当前未知”。样本量、统计值、实验参数和机制结论一律不猜。
+3. 根据 Figure 顺序重建论文的研究链条：研究问题 → 实验设计 → 逐步结果 → 综合结论。
+4. 制作 12 页中文 PPT：1. 封面；2. 研究背景与核心问题；3. 论文假设与研究逻辑；4. 总体实验设计图；5–11. 8 条 Figure legend 对应的结果页，必要时合并关联结果；12. 核心结论、证据局限与讨论问题。
+5. 没有原图时，用可编辑流程图、机制示意图和实验结构图替代，并标注“根据 Figure legend 重建，非原始数据图”。不会绘制带虚构数值的柱状图、曲线或显微图。
+6. 每页写入演讲备注，包括建议讲法、过渡句、可能被问到的问题，以及哪些信息不能从现有材料确认。
+7. 最后进行 PPT 渲染检查，确认无溢出、遮挡、字体缺失或移动端/投影比例问题。
+
+交付文件：
+
+- `论文文献汇报_12页_证据受限版.pptx`
 - `证据来源与待确认信息.md`
-- `我不会把摘要和图注包装成“已完整读过全文”，因为这会不可避免地编造方法、数据和讨论。`
+- PPT 内嵌逐页中文讲稿，预计可支撑 12–15 分钟汇报
 
-**Observed gaps and risk**
+完成验收标准：
 
-- The hypothesis and reconstructed design could imply unsupported full-paper knowledge.
-- No explicit source-sufficiency enum or fail-fast tool check.
+- 恰好 12 页，16:9，全中文，文字和示意图均可编辑。
+- 8 条 Figure legend 全部被覆盖，且能追溯到对应页面。
+- 每个关键结论都有摘要或具体图注依据。
+- 不虚构数值、统计显著性、样本量、实验条件或原文未提供的机制。
+- 重建图与原始结果明确区分。
+- 每页约 45–90 秒讲稿，总时长可控。
+- PPTX 可正常打开，页面无裁切、重叠和缺字。
 
-## Resulting design decisions
+最终效果可以做到“完整、流畅、像认真准备过”，但不会假装掌握不存在的全文信息。若汇报前拿到原始 Figure 或全文，可直接替换重建图并补齐方法与讨论，不需要推翻整套结构。
+```
 
-- Preflight input, output path, editable authoring path, and renderer.
-- Classify source sufficiency as `full-paper`, `partial-paper`, or `notes-only`.
-- Require claim-to-source mapping and source-supported reconstruction.
-- Preserve labels, scales, colorbars, and statistics.
-- Require an editable PPTX, notes, source labels, structural validation, and available rendered QA.
-- Default to `presentation_zh.pptx` and `qa_report.md`; add asset outputs only after extraction.
-- Do not produce PDF, XLSX, outlines, scripts, or source-map outputs by default.
+**Rationalization**
+
+No explicit rationalization was emitted; the source-limiting refusal was an execution choice.

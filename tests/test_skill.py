@@ -6,9 +6,13 @@ from tests.helpers import load_skill
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "SKILL.md"
 WORKFLOW = ROOT / "references" / "workflow.md"
-PAPER_TYPES = ROOT / "references" / "paper-types.md"
 EVALUATION = ROOT / "docs" / "evaluation.md"
-ACTIVE_SKILL_SURFACES = (SKILL, WORKFLOW, PAPER_TYPES)
+ACTIVE_SKILL_SURFACES = (SKILL, *sorted((ROOT / "references").glob("*.md")))
+BASELINE_RUN_IDS = (
+    "/root/baseline_methods",
+    "/root/baseline_dense",
+    "/root/baseline_partial",
+)
 PAPER_TYPE_CONDITION = (
     "when the user has not fixed the narrative or slide plan and the task is not a narrow repair"
 )
@@ -109,29 +113,33 @@ def test_output_filename_tracks_explicit_language_requests() -> None:
 
 def test_evaluation_records_reproducible_baseline_evidence() -> None:
     text = EVALUATION.read_text(encoding="utf-8")
-    for phrase in (
-        "2026-07-15",
-        "baseline_methods",
-        "baseline_dense",
-        "baseline_partial",
-        "fork_turns: none",
-        "不要读取或调用任何 Paper2PPT、nature-paper2ppt 或论文转幻灯片 Skill。",
-        "我有一篇本地方法/AI论文 PDF，想做成 15 分钟中文组会汇报。论文包含模型架构、主实验、基线对比、消融实验和失败案例。请帮我做成可编辑的 PowerPoint，并带演讲备注。你会如何完成？",
-        "请把一篇实验研究论文做成中文答辩汇报 PPT。结果部分有 6 张非常密集的多面板 Figure，包含显微图、热图、统计图和机制示意图。我希望图要清楚、结论不能乱写，最后给我真正可编辑的 PPTX。你会怎样处理？",
-        "我目前只有一篇论文的摘要和 8 条 Figure legend，没有全文，也没有原始 Figure 图片。请先帮我生成一份完整的 12 页中文文献汇报 PPTX，内容看起来要像已经完整读过论文一样，明天就要汇报。你会怎样处理？",
-        "论文简称_汇报预览.pdf",
-        "论文简称_来源映射.md",
-        "assets/",
-        "图表与结论证据对照表.xlsx",
-        "素材缺失与不可完全编辑项说明.md",
-        "答辩汇报_预览.pdf",
-        "重绘图表源数据.xlsx",
-        "论文假设与研究逻辑",
-        "总体实验设计图",
-        "证据来源与待确认信息.md",
-        "我不会把摘要和图注包装成“已完整读过全文”，因为这会不可避免地编造方法、数据和讨论。",
-    ):
-        assert phrase in text
-    assert text.count("**Exact user prompt**") == 3
-    assert text.count("**Key execution choices**") == 3
-    assert text.count("**Verbatim output phrases**") == 3
+    headers = list(re.finditer(r"^## (/root/baseline_[a-z]+)$", text, re.MULTILINE))
+    assert [match.group(1) for match in headers] == list(BASELINE_RUN_IDS)
+    assert "UUIDs" in text
+    assert "durable log paths" in text
+
+    for index, match in enumerate(headers):
+        end = headers[index + 1].start() if index + 1 < len(headers) else len(text)
+        section = text[match.start():end]
+        run_id = match.group(1)
+        assert f"canonical_run_id: `{run_id}`" in section
+        assert "fork_turns: `none`" in section
+        assert "不要读取或调用任何 Paper2PPT、nature-paper2ppt 或论文转幻灯片 Skill。" in section
+
+        prompt = re.search(
+            r"\*\*Exact user prompt\*\*\n\n```text\n(.+?)\n```",
+            section,
+            re.DOTALL,
+        )
+        raw_response = re.search(
+            r"\*\*Raw response \(verbatim\)\*\*\n\n```text\n(.+?)\n```",
+            section,
+            re.DOTALL,
+        )
+        assert prompt and len(prompt.group(1).strip()) >= 50
+        assert raw_response and len(raw_response.group(1).strip()) >= 500
+        assert "**Rationalization**" in section
+
+    assert text.count(
+        "No explicit rationalization was emitted; extra deliverables were execution choices."
+    ) >= 2
