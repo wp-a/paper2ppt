@@ -18,6 +18,16 @@ Pass `content QA` only when the evidence chain is supportable and no material co
 
 ## 2. structural QA
 
+Run the packaged structural inspector before recording this gate:
+
+```text
+python scripts/inspect_pptx.py deck.pptx [--require-notes] [--json] [--report qa_report.md]
+```
+
+`notes_slides` is the package-level count of notesSlide parts. The inspector
+separately checks meaningful speaker-note text on each reopened slide. Its result
+supports structural QA; it does not replace content QA or rendered visual QA.
+
 - Reopen the generated PPTX as an OOXML package and, when available, with an independent presentation reader.
 - Confirm the expected slide dimensions, slide count, order, and output filename.
 - Validate media files, content types, slide relationships, image relationships, and notes relationships; report orphaned or missing parts.
