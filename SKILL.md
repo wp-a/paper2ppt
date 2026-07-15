@@ -15,7 +15,7 @@ description: >-
 
 ## Preflight
 
-Before analysis, run `python scripts/preflight.py INPUT --output PATH --json` from this Skill directory. Add `--create-output` only to create the output directory. Then verify duration, audience, language, template, and source sufficiency. Stop without viable input or editable PPTX authoring. Ask only for choices that change the deck.
+Before analysis, run `python scripts/preflight.py INPUT --output PATH --json` here. Add `--create-output` only deliberately. If only `python-pptx` is missing, use `--native-authoring` after confirming native editable-PPTX, notes, and QA support; it never overrides source or output failures. Then verify audience, duration, language, template, and source sufficiency.
 
 ## Source sufficiency
 

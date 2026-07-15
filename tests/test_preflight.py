@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -15,6 +16,8 @@ def run_preflight(
     output: Path,
     *extra: str,
     no_site_packages: bool = False,
+    cwd: Path = ROOT,
+    python_path: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     command = [sys.executable]
     if no_site_packages:
@@ -22,9 +25,13 @@ def run_preflight(
     command.extend(
         [str(PREFLIGHT), input_value, "--output", str(output), "--json", *extra]
     )
+    environment = os.environ.copy()
+    if python_path is not None:
+        environment["PYTHONPATH"] = str(python_path)
     return subprocess.run(
         command,
-        cwd=ROOT,
+        cwd=cwd,
+        env=environment,
         capture_output=True,
         text=True,
         check=False,
@@ -243,6 +250,310 @@ def test_missing_authoring_capability_is_an_error_without_site_packages(
     assert any("python-pptx" in error for error in payload["errors"])
 
 
+def test_confirmed_native_authoring_overrides_only_missing_python_pptx(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "notes.txt"
+    source.write_text("notes\n", encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight(
+        str(source),
+        output,
+        "--native-authoring",
+        no_site_packages=True,
+    )
+
+    assert result.returncode == 0
+    payload = result_json(result)
+    assert payload["capabilities"]["python_pptx"] is False
+    assert any("native authoring" in warning.lower() for warning in payload["warnings"])
+    assert not any("python-pptx" in error for error in payload["errors"])
+
+
+def test_native_authoring_does_not_override_missing_source_or_output(
+    tmp_path: Path,
+) -> None:
+    missing_source = tmp_path / "missing.txt"
+    missing_output = tmp_path / "missing-output"
+
+    result = run_preflight(
+        str(missing_source),
+        missing_output,
+        "--native-authoring",
+        no_site_packages=True,
+    )
+
+    assert result.returncode == 1
+    payload = result_json(result)
+    assert payload["ok"] is False
+    assert payload["source"]["available"] is False
+    assert payload["output"]["writable"] is False
+
+
+def write_fake_distribution(
+    site: Path,
+    *,
+    module: str,
+    distribution: str | None = None,
+    version: str | None = None,
+) -> None:
+    module_path = site / f"{module}.py"
+    module_path.write_text(
+        "raise RuntimeError('capability detection must not import package code')\n",
+        encoding="utf-8",
+    )
+    if distribution is None or version is None:
+        return
+    normalized = distribution.lower().replace("-", "_")
+    metadata = site / f"{normalized}-{version}.dist-info" / "METADATA"
+    metadata.parent.mkdir()
+    metadata.write_text(
+        "Metadata-Version: 2.1\n"
+        f"Name: {distribution}\n"
+        f"Version: {version}\n",
+        encoding="utf-8",
+    )
+
+
+def fake_capability_site(
+    tmp_path: Path,
+    *,
+    python_pptx: str | None,
+    pymupdf: str | None,
+    pillow: str | None,
+) -> Path:
+    site = tmp_path / "fake-site"
+    site.mkdir()
+    write_fake_distribution(
+        site,
+        module="pptx",
+        distribution="python-pptx" if python_pptx else None,
+        version=python_pptx,
+    )
+    write_fake_distribution(
+        site,
+        module="pymupdf",
+        distribution="PyMuPDF" if pymupdf else None,
+        version=pymupdf,
+    )
+    write_fake_distribution(
+        site,
+        module="PIL",
+        distribution="Pillow" if pillow else None,
+        version=pillow,
+    )
+    return site
+
+
+def test_capabilities_require_distribution_metadata(tmp_path: Path) -> None:
+    site = fake_capability_site(
+        tmp_path,
+        python_pptx=None,
+        pymupdf=None,
+        pillow=None,
+    )
+    source = tmp_path / "notes.txt"
+    source.write_text("notes\n", encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight(
+        str(source),
+        output,
+        "--native-authoring",
+        no_site_packages=True,
+        python_path=site,
+    )
+
+    capabilities = result_json(result)["capabilities"]
+    assert capabilities["python_pptx"] is False
+    assert capabilities["pymupdf"] is False
+    assert capabilities["pillow"] is False
+
+
+def test_capabilities_reject_versions_below_minimum(tmp_path: Path) -> None:
+    site = fake_capability_site(
+        tmp_path,
+        python_pptx="1.0.1",
+        pymupdf="1.23.9",
+        pillow="9.5.0",
+    )
+    source = tmp_path / "notes.txt"
+    source.write_text("notes\n", encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight(
+        str(source),
+        output,
+        no_site_packages=True,
+        python_path=site,
+    )
+
+    assert result.returncode == 1
+    capabilities = result_json(result)["capabilities"]
+    assert capabilities["python_pptx"] is False
+    assert capabilities["pymupdf"] is False
+    assert capabilities["pillow"] is False
+
+
+def test_capabilities_accept_minimum_versions_without_importing(
+    tmp_path: Path,
+) -> None:
+    site = fake_capability_site(
+        tmp_path,
+        python_pptx="1.0.2",
+        pymupdf="1.24.0",
+        pillow="10.0.0",
+    )
+    source = tmp_path / "notes.txt"
+    source.write_text("notes\n", encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight(
+        str(source),
+        output,
+        no_site_packages=True,
+        python_path=site,
+    )
+
+    assert result.returncode == 0
+    capabilities = result_json(result)["capabilities"]
+    assert capabilities["python_pptx"] is True
+    assert capabilities["pymupdf"] is True
+    assert capabilities["pillow"] is True
+
+
+def test_existing_numeric_filename_beats_bare_pmid(tmp_path: Path) -> None:
+    source = tmp_path / "12345678"
+    source.write_text("local source\n", encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight(source.name, output, cwd=tmp_path)
+
+    assert result.returncode == 1
+    payload = result_json(result)
+    assert payload["source"] == {
+        "kind": "unsupported",
+        "value": str(source.resolve()),
+        "available": True,
+    }
+    assert not any("not fetched" in warning for warning in payload["warnings"])
+
+
+def test_existing_doi_shaped_pdf_path_beats_bare_doi(tmp_path: Path) -> None:
+    source = tmp_path / "10.1234" / "paper.pdf"
+    source.parent.mkdir()
+    source.write_bytes(b"%PDF-1.7\n")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight("10.1234/paper.pdf", output, cwd=tmp_path)
+
+    assert result.returncode == 0
+    assert result_json(result)["source"] == {
+        "kind": "pdf",
+        "value": str(source.resolve()),
+        "available": True,
+    }
+
+
+def test_original_filename_whitespace_is_preserved_before_identifier_matching(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / " 2401.12345 "
+    source.write_text("local source\n", encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight(source.name, output, cwd=tmp_path)
+
+    assert result.returncode == 1
+    payload = result_json(result)
+    assert payload["source"]["kind"] == "unsupported"
+    assert payload["source"]["value"] == str(source.resolve())
+    assert payload["source"]["available"] is True
+
+
+def test_explicit_identifier_prefix_beats_existing_local_filename(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "PMID:12345678").write_text("local source\n", encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight("PMID:12345678", output, cwd=tmp_path)
+
+    assert result.returncode == 0
+    assert result_json(result)["source"] == {
+        "kind": "pmid",
+        "value": "12345678",
+        "available": None,
+    }
+
+
+def test_doi_url_drops_query_and_fragment(tmp_path: Path) -> None:
+    output = tmp_path / "output"
+    output.mkdir()
+    secret = "private-token"
+
+    result = run_preflight(
+        f"https://doi.org/10.1000/example?token={secret}#signed-fragment",
+        output,
+    )
+
+    assert result.returncode == 0
+    payload = result_json(result)
+    assert payload["source"]["kind"] == "doi"
+    assert payload["source"]["value"] == "10.1000/example"
+    assert secret not in result.stdout
+    assert "signed-fragment" not in result.stdout
+
+
+def test_url_redacts_userinfo_query_and_fragment_from_json_and_human_output(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "output"
+    output.mkdir()
+    input_value = (
+        "https://alice:super-secret@example.org/paper.pdf"
+        "?X-Amz-Signature=signed-secret#private-fragment"
+    )
+
+    json_result = run_preflight(input_value, output)
+    human_result = subprocess.run(
+        [
+            sys.executable,
+            str(PREFLIGHT),
+            input_value,
+            "--output",
+            str(output),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert json_result.returncode == human_result.returncode == 0
+    assert result_json(json_result)["source"]["value"] == (
+        "https://example.org/paper.pdf"
+    )
+    for secret in (
+        "alice",
+        "super-secret",
+        "X-Amz-Signature",
+        "signed-secret",
+        "private-fragment",
+    ):
+        assert secret not in json_result.stdout
+        assert secret not in human_result.stdout
+
+
 def test_invalid_cli_usage_returns_argparse_exit_two() -> None:
     result = subprocess.run(
         [sys.executable, str(PREFLIGHT)],
@@ -290,4 +601,7 @@ def test_skill_documents_the_deterministic_preflight_command() -> None:
     assert command in routing
     assert "--create-output" in routing
     assert "--json" in routing
+    assert "--native-authoring" in skill
+    assert "--native-authoring" in routing
+    assert "source and output" in routing.lower()
     assert "does not fetch" in routing.lower()

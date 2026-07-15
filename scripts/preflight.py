@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import importlib.util
 import json
 import os
@@ -12,6 +13,7 @@ import re
 import shutil
 import sys
 from typing import Any
+from urllib.parse import SplitResult, unquote, urlsplit, urlunsplit
 
 
 LOCAL_KINDS = {
@@ -21,95 +23,191 @@ LOCAL_KINDS = {
     ".txt": "text",
     ".pptx": "pptx-template",
 }
-DOI = re.compile(r"^(?:doi:\s*)?(10\.\d{4,9}/\S+)$", re.IGNORECASE)
-DOI_URL = re.compile(
-    r"^https?://(?:dx\.)?doi\.org/(10\.\d{4,9}/\S+)$", re.IGNORECASE
-)
-ARXIV_ID = re.compile(
-    r"^(?:arxiv:\s*)?((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})(?:v\d+)?)$",
-    re.IGNORECASE,
-)
-ARXIV_URL = re.compile(
-    r"^https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/"
-    r"((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})(?:v\d+)?)"
-    r"(?:\.pdf)?(?:[?#].*)?$",
-    re.IGNORECASE,
-)
-PMID = re.compile(r"^(?:pmid:\s*)?(\d{1,9})$", re.IGNORECASE)
-PMCID = re.compile(r"^(?:pmcid:\s*)?(PMC\d+)$", re.IGNORECASE)
-HTTP_URL = re.compile(r"^https?://\S+$", re.IGNORECASE)
+DOI_VALUE = r"10\.\d{4,9}/\S+"
+DOI = re.compile(rf"^({DOI_VALUE})$", re.IGNORECASE)
+DOI_PREFIX = re.compile(rf"^doi:\s*({DOI_VALUE})$", re.IGNORECASE)
+ARXIV_VALUE = r"(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})(?:v\d+)?"
+ARXIV_ID = re.compile(rf"^({ARXIV_VALUE})$", re.IGNORECASE)
+ARXIV_PREFIX = re.compile(rf"^arxiv:\s*({ARXIV_VALUE})$", re.IGNORECASE)
+PMID = re.compile(r"^(\d{1,9})$")
+PMID_PREFIX = re.compile(r"^pmid:\s*(\d{1,9})$", re.IGNORECASE)
+PMCID = re.compile(r"^(PMC\d+)$", re.IGNORECASE)
+PMCID_PREFIX = re.compile(r"^pmcid:\s*(PMC\d+)$", re.IGNORECASE)
+HTTP_PREFIX = re.compile(r"^https?://", re.IGNORECASE)
 
 
-def _module_available(*names: str) -> bool:
-    """Detect a top-level module without importing package code."""
-    for name in names:
-        try:
-            if importlib.util.find_spec(name) is not None:
-                return True
-        except (ImportError, ModuleNotFoundError, ValueError):
-            continue
-    return False
+def _version_at_least(version: str, minimum: str) -> bool:
+    """Compare stable numeric releases without a third-party version parser."""
+    version_match = re.fullmatch(r"\s*(\d+(?:\.\d+)*)(.*)\s*", version)
+    minimum_match = re.fullmatch(r"(\d+(?:\.\d+)*)", minimum)
+    if not version_match or not minimum_match:
+        return False
+
+    installed = tuple(int(part) for part in version_match.group(1).split("."))
+    required = tuple(int(part) for part in minimum_match.group(1).split("."))
+    width = max(len(installed), len(required))
+    installed += (0,) * (width - len(installed))
+    required += (0,) * (width - len(required))
+    if installed != required:
+        return installed > required
+
+    suffix = version_match.group(2).strip().lower()
+    return not suffix or suffix.startswith(".post") or suffix.startswith("+")
+
+
+def _package_available(module: str, distribution: str, minimum: str) -> bool:
+    """Require both an import target and qualifying distribution metadata."""
+    try:
+        if importlib.util.find_spec(module) is None:
+            return False
+        installed = importlib.metadata.version(distribution)
+    except (
+        ImportError,
+        ModuleNotFoundError,
+        ValueError,
+        importlib.metadata.PackageNotFoundError,
+    ):
+        return False
+    return _version_at_least(installed, minimum)
 
 
 def detect_capabilities() -> dict[str, bool | None]:
     renderer = shutil.which("libreoffice") or shutil.which("soffice")
     return {
-        "pymupdf": _module_available("pymupdf", "fitz"),
-        "pillow": _module_available("PIL"),
-        "python_pptx": _module_available("pptx"),
+        "pymupdf": _package_available("pymupdf", "PyMuPDF", "1.24"),
+        "pillow": _package_available("PIL", "Pillow", "10"),
+        "python_pptx": _package_available("pptx", "python-pptx", "1.0.2"),
         "renderer": True if renderer else None,
     }
 
 
-def classify_source(value: str) -> tuple[dict[str, Any], list[str], list[str]]:
-    raw = value.strip()
-    warnings: list[str] = []
-    errors: list[str] = []
-
-    remote_match = DOI_URL.fullmatch(raw) or DOI.fullmatch(raw)
-    if remote_match:
-        source = {"kind": "doi", "value": remote_match.group(1), "available": None}
-    else:
-        remote_match = ARXIV_URL.fullmatch(raw) or ARXIV_ID.fullmatch(raw)
-        if remote_match:
-            source = {
-                "kind": "arxiv",
-                "value": remote_match.group(1),
-                "available": None,
-            }
-        else:
-            remote_match = PMID.fullmatch(raw)
-            if remote_match:
-                source = {
-                    "kind": "pmid",
-                    "value": remote_match.group(1),
-                    "available": None,
-                }
-            else:
-                remote_match = PMCID.fullmatch(raw)
-                if remote_match:
-                    source = {
-                        "kind": "pmcid",
-                        "value": remote_match.group(1).upper(),
-                        "available": None,
-                    }
-                elif HTTP_URL.fullmatch(raw):
-                    source = {"kind": "url", "value": raw, "available": None}
-                else:
-                    return classify_local_source(raw)
-
-    warnings.append(
-        "Remote input was recognized but not fetched; resolve its availability "
-        "with the active agent before analysis."
+def _remote_result(
+    kind: str, value: str
+) -> tuple[dict[str, Any], list[str], list[str]]:
+    return (
+        {"kind": kind, "value": value, "available": None},
+        [
+            "Remote input was recognized but not fetched; resolve its availability "
+            "with the active agent before analysis."
+        ],
+        [],
     )
-    return source, warnings, errors
+
+
+def _safe_url(parts: SplitResult) -> str:
+    host = parts.hostname
+    if host is None:
+        return f"{parts.scheme.lower()}://[invalid-host]"
+    if ":" in host:
+        host = f"[{host}]"
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    netloc = f"{host}:{port}" if port is not None else host
+    return urlunsplit((parts.scheme.lower(), netloc, parts.path, "", ""))
+
+
+def _http_source(token: str) -> tuple[dict[str, Any], list[str], list[str]]:
+    try:
+        parts = urlsplit(token)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        scheme = token.split(":", 1)[0].lower()
+        source = {
+            "kind": "url",
+            "value": f"{scheme}://[invalid-host]",
+            "available": None,
+        }
+        return source, [], ["HTTP(S) input is not a valid URL."]
+
+    decoded_path = unquote(parts.path).lstrip("/")
+    if host in {"doi.org", "dx.doi.org"}:
+        match = DOI.fullmatch(decoded_path)
+        if match:
+            return _remote_result("doi", match.group(1))
+
+    if host in {"arxiv.org", "www.arxiv.org"}:
+        match = re.fullmatch(
+            rf"(?:abs|pdf)/({ARXIV_VALUE})(?:\.pdf)?",
+            decoded_path,
+            re.IGNORECASE,
+        )
+        if match:
+            return _remote_result("arxiv", match.group(1))
+
+    if not host:
+        source = {
+            "kind": "url",
+            "value": f"{parts.scheme.lower()}://[invalid-host]",
+            "available": None,
+        }
+        return source, [], ["HTTP(S) input is not a valid URL."]
+    return _remote_result("url", _safe_url(parts))
+
+
+def _explicit_remote(
+    token: str,
+) -> tuple[dict[str, Any], list[str], list[str]] | None:
+    if HTTP_PREFIX.match(token):
+        return _http_source(token)
+    for pattern, kind, transform in (
+        (DOI_PREFIX, "doi", lambda match: match.group(1)),
+        (ARXIV_PREFIX, "arxiv", lambda match: match.group(1)),
+        (PMID_PREFIX, "pmid", lambda match: match.group(1)),
+        (PMCID_PREFIX, "pmcid", lambda match: match.group(1).upper()),
+    ):
+        match = pattern.fullmatch(token)
+        if match:
+            return _remote_result(kind, transform(match))
+    return None
+
+
+def _bare_remote(
+    token: str,
+) -> tuple[dict[str, Any], list[str], list[str]] | None:
+    for pattern, kind, transform in (
+        (DOI, "doi", lambda match: match.group(1)),
+        (ARXIV_ID, "arxiv", lambda match: match.group(1)),
+        (PMID, "pmid", lambda match: match.group(1)),
+        (PMCID, "pmcid", lambda match: match.group(1).upper()),
+    ):
+        match = pattern.fullmatch(token)
+        if match:
+            return _remote_result(kind, transform(match))
+    return None
+
+
+def _existing_path(value: str) -> bool:
+    try:
+        return Path(value).expanduser().exists()
+    except (OSError, ValueError):
+        return False
+
+
+def classify_source(value: str) -> tuple[dict[str, Any], list[str], list[str]]:
+    token = value.strip()
+    explicit = _explicit_remote(token)
+    if explicit is not None:
+        return explicit
+
+    if _existing_path(value):
+        return classify_local_source(value)
+    if token != value and _existing_path(token):
+        return classify_local_source(token)
+
+    bare = _bare_remote(token)
+    if bare is not None:
+        return bare
+    return classify_local_source(token)
 
 
 def classify_local_source(
     value: str,
 ) -> tuple[dict[str, Any], list[str], list[str]]:
     path = Path(value).expanduser().resolve(strict=False)
-    kind = LOCAL_KINDS.get(path.suffix.lower(), "unsupported")
+    suffix = Path(path.name.rstrip()).suffix.lower()
+    kind = LOCAL_KINDS.get(suffix, "unsupported")
     available = path.is_file()
     source = {"kind": kind, "value": str(path), "available": available}
     warnings: list[str] = []
@@ -161,12 +259,21 @@ def check_output(
 
 
 def preflight(
-    input_value: str, output_value: str, *, create_output: bool = False
+    input_value: str,
+    output_value: str,
+    *,
+    create_output: bool = False,
+    native_authoring: bool = False,
 ) -> dict[str, Any]:
     source, warnings, errors = classify_source(input_value)
     capabilities = detect_capabilities()
 
-    if not capabilities["python_pptx"]:
+    if native_authoring:
+        warnings.append(
+            "Native authoring was explicitly confirmed by the active agent; the "
+            "capability must preserve editable PPTX objects, speaker notes, and QA."
+        )
+    if not capabilities["python_pptx"] and not native_authoring:
         errors.append(
             "Editable PPTX authoring is unavailable; install python-pptx 1.0.2 or newer."
         )
@@ -229,12 +336,21 @@ def main(argv: list[str] | None = None) -> int:
         dest="as_json",
         help="Write the stable machine-readable result to stdout.",
     )
+    parser.add_argument(
+        "--native-authoring",
+        action="store_true",
+        help=(
+            "Declare a confirmed native editable-PPTX, notes, and QA capability "
+            "when python-pptx is unavailable."
+        ),
+    )
     args = parser.parse_args(argv)
 
     result = preflight(
         args.input,
         args.output,
         create_output=args.create_output,
+        native_authoring=args.native_authoring,
     )
     if args.as_json:
         print(json.dumps(result, ensure_ascii=False, indent=2))

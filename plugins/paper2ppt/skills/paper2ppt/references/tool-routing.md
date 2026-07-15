@@ -18,12 +18,14 @@ Do not assume a platform-specific skill name exists. Select a capability only af
 From the repository root or the packaged Skill directory, run:
 
 ```text
-python scripts/preflight.py INPUT --output PATH [--create-output] [--json]
+python scripts/preflight.py INPUT --output PATH [--create-output] [--native-authoring] [--json]
 ```
 
-The helper recognizes local PDF, Markdown/text, and PPTX-template paths plus DOI, PMID/PMCID, arXiv, and HTTP(S) identifiers. It does not fetch remote inputs; resolve remote access with the active agent before analysis. It detects installed Python packages without importing them, checks the output directory without creating it unless `--create-output` is explicit, and reports renderer discovery separately.
+The helper recognizes local PDF, Markdown/text, and PPTX-template paths plus DOI, PMID/PMCID, arXiv, and HTTP(S) identifiers. It does not fetch remote inputs; resolve remote access with the active agent before analysis. It requires module discovery plus distribution metadata for `python-pptx` 1.0.2+, PyMuPDF 1.24+, and Pillow 10+ without importing package code. It checks the output directory without creating it unless `--create-output` is explicit and reports renderer discovery separately.
 
 Use `--json` for the stable `ok`, `source`, `output`, `capabilities`, `warnings`, and `errors` result. Exit `0` means the source and local authoring route are viable, `1` means a required input, capability, or writable output is missing, and argparse returns `2` for invalid usage. Native client capabilities may improve extraction or rendering after this deterministic baseline, but they do not justify ignoring a failed source or output check.
+
+When the baseline fails only because `python-pptx` is missing, inspect the native capability contract. Rerun with `--native-authoring` only after confirming editable PPTX authoring, speaker notes, artifact reopening, and QA support. The flag records a warning and bypasses only the local authoring dependency; source and output failures remain fatal.
 
 ## Capability matrix
 
