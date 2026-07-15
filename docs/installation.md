@@ -78,7 +78,7 @@ Agent Skills 开放规范定义 `SKILL.md` 和资源目录的格式，但不定�
 cp -R plugins/paper2ppt/skills/paper2ppt <AGENT_SKILLS_DIR>/paper2ppt
 ```
 
-最低验证项：客户端能发现名称 `paper2ppt`，能读取 references，并能执行或定位 `scripts/preflight.py` 与 `scripts/inspect_pptx.py`。如果客户端只支持单文件提示而不支持资源目录，它不能完整运行本 Skill。
+最低验证项：客户端能发现名称 `paper2ppt`，能读取 references，并能从已加载的 Skill 目录执行 `scripts/preflight.py` 与 `scripts/inspect_pptx.py`，而不是从用户项目的当前目录查找同名脚本。如果客户端只支持单文件提示而不支持资源目录，它不能完整运行本 Skill。
 
 ## 方案二：插件
 

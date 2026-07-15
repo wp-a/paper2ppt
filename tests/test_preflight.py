@@ -694,7 +694,7 @@ def test_human_output_is_available_without_json(tmp_path: Path) -> None:
 def test_skill_documents_the_deterministic_preflight_command() -> None:
     skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
     routing = (ROOT / "references" / "tool-routing.md").read_text(encoding="utf-8")
-    command = "python scripts/preflight.py INPUT --output PATH"
+    command = 'python "<SKILL_DIR>/scripts/preflight.py" INPUT --output PATH'
 
     assert command in skill
     assert command in routing

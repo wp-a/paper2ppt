@@ -1080,7 +1080,7 @@ def test_quality_gate_documents_the_structural_inspector_contract() -> None:
     guidance = QUALITY_GATES.read_text(encoding="utf-8")
 
     assert (
-        "python scripts/inspect_pptx.py deck.pptx "
+        'python "<SKILL_DIR>/scripts/inspect_pptx.py" deck.pptx '
         "[--require-notes] [--json] [--report qa_report.md]"
     ) in guidance
     assert "package-level count" in guidance

@@ -15,7 +15,7 @@ description: >-
 
 ## Preflight
 
-Before analysis, run `python scripts/preflight.py INPUT --output PATH --json` here; add `--create-output` deliberately. Use `--native-authoring` or `--native-pdf` only after confirming an equivalent editable-PPTX+notes+QA or page-grounded extraction path; neither bypasses source or output failures. Verify audience, duration, language, template, and source sufficiency.
+Resolve `<SKILL_DIR>` to this loaded `SKILL.md`'s directory: Claude Code substitutes `${CLAUDE_SKILL_DIR}`; Codex uses the absolute path in its available-skills entry. Never locate helpers from the current working directory. Before analysis, run `python "<SKILL_DIR>/scripts/preflight.py" INPUT --output PATH --json`; add `--create-output` deliberately. Use `--native-authoring` or `--native-pdf` only after confirming equivalent authoring or extraction; neither bypasses source/output failures. Verify audience, duration, language, template, and source sufficiency.
 
 ## Source sufficiency
 

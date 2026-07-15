@@ -15,10 +15,10 @@ Do not assume a platform-specific skill name exists. Select a capability only af
 
 ## Deterministic preflight
 
-From the repository root or the packaged Skill directory, run:
+Use `<SKILL_DIR>` resolved by the main Skill. Never use the current working directory to locate packaged helpers:
 
 ```text
-python scripts/preflight.py INPUT --output PATH [--create-output] [--native-authoring] [--native-pdf] [--json]
+python "<SKILL_DIR>/scripts/preflight.py" INPUT --output PATH [--create-output] [--native-authoring] [--native-pdf] [--json]
 ```
 
 The helper recognizes local PDF, Markdown/text, and PPTX-template paths plus DOI, PMID/PMCID, arXiv, and HTTP(S) identifiers. It does not fetch remote inputs; resolve remote access with the active agent before analysis. It preserves ordinary URL query parameters needed for source identity, but removes userinfo, fragments, and credential-bearing query parameters from reports and warns when redaction occurs. It requires module discovery plus distribution metadata for `python-pptx` 1.0.2+, PyMuPDF 1.24+, and Pillow 10+ without importing package code. It checks the output directory without creating it unless `--create-output` is explicit and reports renderer discovery separately.

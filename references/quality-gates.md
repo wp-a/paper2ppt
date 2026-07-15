@@ -21,8 +21,10 @@ Pass `content QA` only when the evidence chain is supportable and no material co
 Run the packaged structural inspector before recording this gate:
 
 ```text
-python scripts/inspect_pptx.py deck.pptx [--require-notes] [--json] [--report qa_report.md]
+python "<SKILL_DIR>/scripts/inspect_pptx.py" deck.pptx [--require-notes] [--json] [--report qa_report.md]
 ```
+
+Use `<SKILL_DIR>` resolved by the main Skill; do not locate this helper from the current working directory.
 
 `notes_slides` is the package-level count of notesSlide parts. The inspector
 separately checks meaningful speaker-note text on each reopened slide. Its result

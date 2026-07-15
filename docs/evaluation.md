@@ -1030,3 +1030,19 @@ which isolates automatic routing from extraction, authoring, and file changes.
   exact output/QA contract: pass with `sonnet`. The local default Fable gateway
   route remained unavailable, an environment/model-route issue rather than a
   plugin loading failure.
+
+### Installed helper path correction
+
+Final review identified that the first client probes summarized the contract
+without executing packaged helpers. The active instructions still used
+CWD-relative `python scripts/...` commands, which would fail from an unrelated
+user project or could execute a same-named project script. The root Skill now
+resolves `<SKILL_DIR>` from `${CLAUDE_SKILL_DIR}` in Claude Code or the absolute
+Skill file path in Codex's available-skills entry, and every runtime helper
+command uses that directory.
+
+A regression test copies the complete packaged Skill to an installation
+directory, changes the process CWD to a separate project, then invokes both
+`preflight.py` and `inspect_pptx.py` from the installed Skill path. Both helpers
+complete successfully, and active Skill surfaces reject CWD-relative helper
+commands.
