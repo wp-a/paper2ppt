@@ -1,7 +1,7 @@
-# `nature-paper2ppt` skill
+# Paper2PPT
 
-A journal-club and lab-meeting skill for turning scientific papers into concise Chinese
-PowerPoint decks with a Nature-style evidence narrative.
+An evidence-grounded journal-club and lab-meeting skill for turning scientific papers
+into concise Chinese PowerPoint decks.
 
 The skill accepts a paper PDF, preprint, article text, abstract plus figure legends, or
 structured reading notes. It identifies the paper type, extracts the scientific argument,
@@ -22,7 +22,7 @@ speaker notes, builds a real `.pptx`, and performs lightweight package QA.
 
 ## Source and design hierarchy
 
-- Nature-style scientific reporting logic: problem, gap, claim, evidence, validation,
+- Evidence-grounded scientific reporting logic: problem, gap, claim, evidence, validation,
   reuse value, limitations, and discussion
 - Academic journal-club practice: short live-presentation slides rather than dense
   reading notes
@@ -33,7 +33,7 @@ speaker notes, builds a real `.pptx`, and performs lightweight package QA.
 ## File structure
 
 ```text
-nature-paper2ppt/
+paper2ppt/
 ├── SKILL.md
 └── README.md
 ```
@@ -42,7 +42,7 @@ nature-paper2ppt/
 
 - making a PPT or PPTX from a research paper PDF
 - preparing a journal club, group meeting, lab meeting, paper sharing, or thesis seminar
-- summarising a Nature-family paper into Chinese slides
+- summarising a scientific or academic paper into Chinese slides
 - turning article text, figure legends, or reading notes into a presentation
 - creating a figure-integrated deck rather than only an outline or summary
 - needing speaker notes, source labels, and a QA report for the deck
