@@ -2,6 +2,7 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 
@@ -22,6 +23,16 @@ def version() -> str:
 
 def packaged(relative: str) -> Path:
     return PACKAGED_SKILL / relative
+
+
+@pytest.fixture(scope="module")
+def sync_plugin():
+    assert SYNC_SCRIPT.is_file()
+    spec = importlib.util.spec_from_file_location("sync_plugin", SYNC_SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def test_plugin_manifests_match_release_identity() -> None:
@@ -92,25 +103,28 @@ def test_marketplaces_point_to_the_local_plugin() -> None:
 
 def test_plugin_skill_is_an_exact_mirror() -> None:
     assert packaged("SKILL.md").read_bytes() == (ROOT / "SKILL.md").read_bytes()
-    for name in (
-        "workflow.md",
-        "paper-types.md",
-        "slide-design.md",
-        "tool-routing.md",
-        "quality-gates.md",
-    ):
-        assert packaged(f"references/{name}").read_bytes() == (
-            ROOT / "references" / name
+    canonical_root = ROOT / "references"
+    packaged_root = packaged("references")
+    canonical_files = {
+        path.relative_to(canonical_root)
+        for path in canonical_root.rglob("*")
+        if path.is_file()
+    }
+    packaged_files = {
+        path.relative_to(packaged_root)
+        for path in packaged_root.rglob("*")
+        if path.is_file()
+    }
+    assert packaged_files == canonical_files
+    for relative in canonical_files:
+        assert (packaged_root / relative).read_bytes() == (
+            canonical_root / relative
         ).read_bytes()
 
 
-def test_sync_check_detects_drift_without_modifying_files(tmp_path: Path) -> None:
-    assert SYNC_SCRIPT.is_file()
-    spec = importlib.util.spec_from_file_location("sync_plugin", SYNC_SCRIPT)
-    assert spec and spec.loader
-    sync_plugin = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(sync_plugin)
-
+def test_sync_check_detects_drift_without_modifying_files(
+    tmp_path: Path, sync_plugin
+) -> None:
     (tmp_path / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
     (tmp_path / "references").mkdir()
     (tmp_path / "references" / "workflow.md").write_text(
@@ -141,14 +155,8 @@ def test_sync_check_detects_drift_without_modifying_files(tmp_path: Path) -> Non
 
 
 def test_sync_removes_stale_managed_files_and_preserves_ui_metadata(
-    tmp_path: Path,
+    tmp_path: Path, sync_plugin
 ) -> None:
-    assert SYNC_SCRIPT.is_file()
-    spec = importlib.util.spec_from_file_location("sync_plugin", SYNC_SCRIPT)
-    assert spec and spec.loader
-    sync_plugin = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(sync_plugin)
-
     (tmp_path / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
     (tmp_path / "references").mkdir()
     (tmp_path / "references" / "workflow.md").write_text(
@@ -176,3 +184,91 @@ def test_sync_removes_stale_managed_files_and_preserves_ui_metadata(
     assert not (target / "scripts" / "stale.py").exists()
     assert metadata.read_text(encoding="utf-8") == "interface: {}\n"
     assert sync_plugin.sync(tmp_path, check=True) == []
+
+
+def test_sync_rejects_packaged_managed_directory_symlink(
+    tmp_path: Path, sync_plugin
+) -> None:
+    root = tmp_path / "repo"
+    external = tmp_path / "external"
+    root.mkdir()
+    external.mkdir()
+    (root / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
+    (root / "references").mkdir()
+    (root / "references" / "workflow.md").write_text(
+        "canonical reference\n", encoding="utf-8"
+    )
+    external_reference = external / "workflow.md"
+    external_reference.write_text("external sentinel\n", encoding="utf-8")
+
+    target = root / "plugins" / "paper2ppt" / "skills" / "paper2ppt"
+    target.mkdir(parents=True)
+    (target / "references").symlink_to(external, target_is_directory=True)
+
+    try:
+        with pytest.raises(RuntimeError, match="unsafe symlink"):
+            sync_plugin.sync(root)
+    finally:
+        assert external_reference.read_text(encoding="utf-8") == "external sentinel\n"
+
+
+def test_sync_rejects_packaged_destination_file_symlink(
+    tmp_path: Path, sync_plugin
+) -> None:
+    root = tmp_path / "repo"
+    external = tmp_path / "external"
+    root.mkdir()
+    external.mkdir()
+    (root / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
+    (root / "references").mkdir()
+    external_skill = external / "SKILL.md"
+    external_skill.write_text("external sentinel\n", encoding="utf-8")
+
+    target = root / "plugins" / "paper2ppt" / "skills" / "paper2ppt"
+    target.mkdir(parents=True)
+    (target / "SKILL.md").symlink_to(external_skill)
+
+    try:
+        with pytest.raises(RuntimeError, match="unsafe symlink"):
+            sync_plugin.sync(root)
+    finally:
+        assert external_skill.read_text(encoding="utf-8") == "external sentinel\n"
+
+
+def test_sync_rejects_canonical_reference_symlink(
+    tmp_path: Path, sync_plugin
+) -> None:
+    root = tmp_path / "repo"
+    external = tmp_path / "external"
+    root.mkdir()
+    external.mkdir()
+    (root / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
+    (root / "references").mkdir()
+    external_reference = external / "workflow.md"
+    external_reference.write_text("external sentinel\n", encoding="utf-8")
+    (root / "references" / "workflow.md").symlink_to(external_reference)
+
+    try:
+        with pytest.raises(RuntimeError, match="unsafe symlink"):
+            sync_plugin.sync(root)
+    finally:
+        assert external_reference.read_text(encoding="utf-8") == "external sentinel\n"
+
+
+def test_sync_rejects_packaged_target_ancestor_symlink(
+    tmp_path: Path, sync_plugin
+) -> None:
+    root = tmp_path / "repo"
+    external = tmp_path / "external"
+    root.mkdir()
+    external.mkdir()
+    (root / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
+    (root / "references").mkdir()
+    (root / "plugins").symlink_to(external, target_is_directory=True)
+
+    expected_external_target = external / "paper2ppt" / "skills" / "paper2ppt"
+    try:
+        with pytest.raises(RuntimeError, match="unsafe symlink"):
+            sync_plugin.sync(root)
+    finally:
+        assert not expected_external_target.exists()
