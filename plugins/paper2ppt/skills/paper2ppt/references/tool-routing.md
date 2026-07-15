@@ -4,7 +4,7 @@ Route by discovered capability, not by client name. Codex and Claude Code may ex
 
 ## Route in order
 
-1. Inspect available skills and tools, the source type, the user template, output policy, and installed executables during preflight.
+1. Run the deterministic preflight described below, then inspect any native skills or tools that the CLI cannot discover.
 2. If a native presentation artifact capability can create an editable PPTX, write speaker notes, and support the required QA, read its instructions and use it.
 3. For PDF extraction, use a discovered native PDF capability when available. Otherwise use PyMuPDF; use Pillow for pixel-preserving crops without resampling, thumbnails, and contact sheets; prefer PNG or another lossless output when appropriate.
 4. If no qualifying native authoring capability exists, use `python-pptx` 1.0.2 or newer. Create editable slides and write notes through `slide.notes_slide.notes_text_frame`.
@@ -12,6 +12,18 @@ Route by discovered capability, not by client name. Codex and Claude Code may ex
 6. Fail during preflight when no editable PPTX authoring path exists. Do not perform extensive analysis and then substitute an outline.
 
 Do not assume a platform-specific skill name exists. Select a capability only after inspecting its contract and confirming it satisfies the output requirements.
+
+## Deterministic preflight
+
+From the repository root or the packaged Skill directory, run:
+
+```text
+python scripts/preflight.py INPUT --output PATH [--create-output] [--json]
+```
+
+The helper recognizes local PDF, Markdown/text, and PPTX-template paths plus DOI, PMID/PMCID, arXiv, and HTTP(S) identifiers. It does not fetch remote inputs; resolve remote access with the active agent before analysis. It detects installed Python packages without importing them, checks the output directory without creating it unless `--create-output` is explicit, and reports renderer discovery separately.
+
+Use `--json` for the stable `ok`, `source`, `output`, `capabilities`, `warnings`, and `errors` result. Exit `0` means the source and local authoring route are viable, `1` means a required input, capability, or writable output is missing, and argparse returns `2` for invalid usage. Native client capabilities may improve extraction or rendering after this deterministic baseline, but they do not justify ignoring a failed source or output check.
 
 ## Capability matrix
 

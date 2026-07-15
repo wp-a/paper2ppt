@@ -15,7 +15,7 @@ description: >-
 
 ## Preflight
 
-Before deep analysis, verify input access and type; duration, audience, language, and template; source sufficiency; output path; editable authoring; and renderer availability. Fail early without an editable PPTX path. Ask only for choices that materially change the deck.
+Before analysis, run `python scripts/preflight.py INPUT --output PATH --json` from this Skill directory. Add `--create-output` only to create the output directory. Then verify duration, audience, language, template, and source sufficiency. Stop without viable input or editable PPTX authoring. Ask only for choices that change the deck.
 
 ## Source sufficiency
 
