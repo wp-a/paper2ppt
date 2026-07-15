@@ -27,6 +27,10 @@ python scripts/inspect_pptx.py deck.pptx [--require-notes] [--json] [--report qa
 `notes_slides` is the package-level count of notesSlide parts. The inspector
 separately checks meaningful speaker-note text on each reopened slide. Its result
 supports structural QA; it does not replace content QA or rendered visual QA.
+It also checks archive limits, CRC integrity, content types, internal relationships,
+embedded media, and shape bounds. It rejects each external asset relationship;
+ordinary hyperlinks remain allowed. `--report` uses atomic replacement and refuses
+any path that aliases the input deck.
 
 - Reopen the generated PPTX as an OOXML package and, when available, with an independent presentation reader.
 - Confirm the expected slide dimensions, slide count, order, and output filename.
