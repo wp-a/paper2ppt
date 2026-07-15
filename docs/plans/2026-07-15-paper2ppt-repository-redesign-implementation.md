@@ -119,9 +119,19 @@ git commit -m "test: establish Paper2PPT repository harness"
 - Modify: `SKILL.md`
 - Create: `references/workflow.md`
 - Create: `references/paper-types.md`
+- Create: `docs/evaluation.md`
 - Create: `tests/test_skill.py`
 
-**Step 1: Write failing Skill contract tests**
+**Step 1: Establish a no-Skill behavioral baseline**
+
+Before editing `SKILL.md`, use fresh evaluation agents that do not load any
+paper-to-PPT Skill. Run at least three representative scenarios: a methods/AI
+paper for a 15-minute Chinese group meeting, a dense experimental paper, and
+partial input containing only an abstract plus figure legends. Capture the
+agents' execution choices, missed gates, unnecessary work, output-contract
+failures, and rationalizations verbatim in `docs/evaluation.md`.
+
+**Step 2: Write failing Skill contract tests**
 
 Create `tests/test_skill.py`:
 
@@ -137,11 +147,9 @@ SKILL = ROOT / "SKILL.md"
 
 def test_skill_frontmatter_matches_agent_skills_contract() -> None:
     metadata, body = load_skill(SKILL)
+    assert set(metadata) == {"name", "description"}
     assert metadata["name"] == "paper2ppt"
     assert 1 <= len(metadata["description"]) <= 1024
-    assert metadata["license"] == "MIT"
-    assert "Codex" in metadata["compatibility"]
-    assert "Claude Code" in metadata["compatibility"]
     assert len(body.splitlines()) <= 300
 
 
@@ -182,7 +190,7 @@ def test_active_skill_surfaces_do_not_use_legacy_identity() -> None:
     assert "nature-style" not in text
 ```
 
-**Step 2: Run the tests to verify they fail**
+**Step 3: Run the tests to verify they fail**
 
 Run:
 
@@ -192,7 +200,7 @@ Run:
 
 Expected: FAIL because the Skill still uses `nature-paper2ppt`, has a long single-file body, and has no references.
 
-**Step 3: Implement the lean canonical Skill**
+**Step 4: Implement the lean canonical Skill**
 
 Rewrite `SKILL.md` with these exact top-level sections:
 
@@ -217,17 +225,12 @@ Frontmatter requirements:
 name: paper2ppt
 description: >-
   Use this skill when the user wants to turn a scientific or academic paper into an editable PowerPoint presentation for a journal club, group meeting, lab meeting, paper sharing, thesis seminar, or research talk. Accept PDFs, DOI/PMID/arXiv identifiers, paper URLs, article text, abstracts with figure legends, reading notes, and user PPTX templates; build an evidence-grounded narrative with source-linked figures, speaker notes, and PPTX quality checks. Default to Simplified Chinese unless the user requests another language. Not for general-purpose slide decks, business presentations, or image-to-editable-PPT reconstruction.
-license: MIT
-compatibility: Designed for Codex and Claude Code; requires a PPTX authoring path and benefits from Python 3.10+, PyMuPDF, Pillow, and python-pptx.
-metadata:
-  author: wp-a
-  version: "0.1.0"
 ---
 ```
 
 Keep mandatory decisions and gotchas in the main file. Move detailed paper-type arcs and the expanded extraction sequence into `references/workflow.md` and `references/paper-types.md`, with explicit instructions about when each reference must be read.
 
-**Step 4: Run focused tests**
+**Step 5: Run focused tests**
 
 Run:
 
@@ -237,10 +240,10 @@ Run:
 
 Expected: all Skill tests pass.
 
-**Step 5: Commit**
+**Step 6: Commit**
 
 ```bash
-git add SKILL.md references/workflow.md references/paper-types.md tests/test_skill.py
+git add SKILL.md references/workflow.md references/paper-types.md docs/evaluation.md tests/test_skill.py
 git commit -m "feat: rebuild the Paper2PPT evidence workflow"
 ```
 
@@ -618,7 +621,7 @@ git commit -m "test: add Skill and trigger validation gates"
 
 Use `skill-creator` and `writing-skills`. Because `writing-skills` explicitly requires baseline and forward tests, it authorizes subagents for this task. Run independent scenarios against the pre-redesign Skill and the redesigned Skill.
 
-**Step 2: Run representative baseline cases**
+**Step 2: Run representative with-Skill cases**
 
 Use four source-grounded prompts:
 
@@ -627,7 +630,9 @@ Use four source-grounded prompts:
 3. review paper requiring an evidence-map narrative;
 4. abstract plus figure legends only, requiring visible uncertainty.
 
-Record skipped steps, wrong assumptions, unnecessary work, output-contract misses, and QA behavior in `docs/evaluation.md`.
+Compare each result with the no-Skill baseline recorded during Task 2. Record
+skipped steps, wrong assumptions, unnecessary work, output-contract misses, and
+QA behavior in `docs/evaluation.md`.
 
 **Step 3: Run trigger near-misses**
 
