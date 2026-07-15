@@ -35,11 +35,20 @@ ALLOWED_NATURE_STYLE_CONTEXT = re.compile(
     r"(?:的)?(?:引用|参考文献|参考书目|引文))",
     re.IGNORECASE,
 )
-VISUAL_OR_DEFAULT_BRANDING = re.compile(
-    r"\b(?:slides?|decks?|presentations?|design|layout|narrative|themes?|"
-    r"templates?|default)\b|幻灯片|演示|设计|排版|版式|叙事|主题|模板|默认",
+BRANDING_COORDINATOR = re.compile(
+    r"\b(?:and|plus|with|as\s+well\s+as|along\s+with|"
+    r"(?:should\s+)?(?:define|govern)|apply\s+to|extend\s+to)\b|"
+    r"[,;，；]|以及|同时|和|与|及|并",
     re.IGNORECASE,
 )
+BRANDING_PREDICATE = re.compile(
+    r"\b(?:(?:slides?|decks?|presentations?)\s+"
+    r"(?:design|layout|theme|template|narrative|style)|"
+    r"design|layout|theme|template|narrative|style|default)\b|"
+    r"(?:幻灯片|演示文稿|演示|汇报)(?:的)?(?:设计|排版|版式|主题|模板|叙事)|默认",
+    re.IGNORECASE,
+)
+DEFAULT_BRANDING_PREFIX = re.compile(r"\bdefault\b|默认", re.IGNORECASE)
 CONTROLLED_FILES = (
     Path("VERSION"),
     Path("SKILL.md"),
@@ -928,19 +937,20 @@ def _legacy_branding_match(text: str) -> str | None:
         return product.group(0)
     for style in NATURE_STYLE_PATTERN.finditer(text):
         following_context = text[style.end() :]
-        if ALLOWED_NATURE_STYLE_CONTEXT.match(following_context):
+        citation = ALLOWED_NATURE_STYLE_CONTEXT.match(following_context)
+        if citation:
             sentence_start = max(
                 text.rfind(separator, 0, style.start())
                 for separator in ("\n", ".", "!", "?", "。", "！", "？")
             )
-            sentence_ends = [
-                position
-                for separator in ("\n", ".", "!", "?", "。", "！", "？")
-                if (position := text.find(separator, style.end())) >= 0
-            ]
-            sentence_end = min(sentence_ends) if sentence_ends else len(text)
-            sentence = text[sentence_start + 1 : sentence_end]
-            if not VISUAL_OR_DEFAULT_BRANDING.search(sentence):
+            prefix = text[sentence_start + 1 : style.start()]
+            tail = following_context[citation.end() :]
+            tail = re.split(r"[\n.!?。！？]", tail, maxsplit=1)[0]
+            propagated_branding = any(
+                BRANDING_PREDICATE.search(tail[connector.end() :])
+                for connector in BRANDING_COORDINATOR.finditer(tail)
+            )
+            if not DEFAULT_BRANDING_PREFIX.search(prefix) and not propagated_branding:
                 continue
         return style.group(0)
     return None

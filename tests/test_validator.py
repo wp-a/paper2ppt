@@ -733,6 +733,24 @@ def test_nature_citation_and_bibliography_contexts_are_allowed(
 @pytest.mark.parametrize(
     "text",
     (
+        "The presentation uses Nature-style citations when the journal requires them.",
+        "This deck includes Nature-style references on its final slide.",
+        "The final slide lists Nature—style bibliography entries.",
+        "本演示文稿按期刊要求使用 Nature 风格引用。",
+        "最后一张幻灯片列出 Nature 风格参考文献。",
+    ),
+)
+def test_citation_context_ignores_subjects_and_locations(
+    valid_repo: Path, validator, text: str
+) -> None:
+    (valid_repo / "README.md").write_text(text, encoding="utf-8")
+
+    assert "identity.legacy" not in codes(validator.validate_repository(valid_repo))
+
+
+@pytest.mark.parametrize(
+    "text",
+    (
         "Use Nature-style slides by default.",
         "Use Nature–style design for every deck.",
         "Apply a Nature—style layout to the presentation.",
