@@ -6,7 +6,7 @@ Route by discovered capability, not by client name. Codex and Claude Code may ex
 
 1. Inspect available skills and tools, the source type, the user template, output policy, and installed executables during preflight.
 2. If a native presentation artifact capability can create an editable PPTX, write speaker notes, and support the required QA, read its instructions and use it.
-3. For PDF extraction, use a discovered native PDF capability when available. Otherwise use PyMuPDF; use Pillow for lossless crops, thumbnails, and contact sheets.
+3. For PDF extraction, use a discovered native PDF capability when available. Otherwise use PyMuPDF; use Pillow for pixel-preserving crops without resampling, thumbnails, and contact sheets; prefer PNG or another lossless output when appropriate.
 4. If no qualifying native authoring capability exists, use `python-pptx` 1.0.2 or newer. Create editable slides and write notes through `slide.notes_slide.notes_text_frame`.
 5. For rendering, prefer an environment-provided renderer, then an existing LibreOffice or `soffice` installation. If neither exists, run structural QA only and disclose that visual QA was unavailable.
 6. Fail during preflight when no editable PPTX authoring path exists. Do not perform extensive analysis and then substitute an outline.

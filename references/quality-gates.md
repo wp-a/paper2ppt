@@ -51,8 +51,11 @@ Do not claim `visual QA` passed when no renderer exists. Mark it unavailable, na
 ## Completion states
 
 - **`pass`:** content QA, structural QA, and visual QA all pass.
-- **`structurally-verified-with-disclosure`:** content QA and structural QA pass, visual QA is unavailable, and the limitation is explicitly disclosed.
+- **`structurally-verified-with-disclosure`:** Allow only when content QA and structural QA pass and visual QA is unavailable solely because no renderer exists; disclose that limitation.
 - **`blocked`:** editable PPTX authoring or reopening fails, or the requested argument remains materially unsupported by available evidence.
+- Set `blocked` for any unresolved content QA failure.
+- Set `blocked` for any unresolved structural QA failure.
+- When a renderer is available, set `blocked` for any unresolved visual QA failure.
 
 Never label a blocked deck complete. Never downgrade a content failure to a visual limitation.
 

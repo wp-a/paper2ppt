@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "SKILL.md"
 WORKFLOW = ROOT / "references" / "workflow.md"
 QUALITY_GATES = ROOT / "references" / "quality-gates.md"
+TOOL_ROUTING = ROOT / "references" / "tool-routing.md"
 EVALUATION = ROOT / "docs" / "evaluation.md"
 ACTIVE_SKILL_SURFACES = (SKILL, *sorted((ROOT / "references").glob("*.md")))
 BASELINE_RUN_IDS = (
@@ -117,6 +118,47 @@ def test_quality_gates_protect_figure_integrity_and_completion_states() -> None:
     identifiers = ("`pass`", "`structurally-verified-with-disclosure`", "`blocked`")
     assert all(identifier in completion_states for identifier in identifiers)
     assert "pass | structurally-verified-with-disclosure | blocked" in schema
+
+
+def test_quality_gate_terminal_states_close_all_unresolved_failures() -> None:
+    text = QUALITY_GATES.read_text(encoding="utf-8")
+    completion = text.split("## Completion states", maxsplit=1)[1].split(
+        "## Minimal `qa_report.md`", maxsplit=1
+    )[0].lower()
+    blocked_rules = [line for line in completion.splitlines() if "`blocked`" in line]
+
+    for gate in ("content qa", "structural qa"):
+        assert any("unresolved" in line and gate in line for line in blocked_rules)
+    assert any(
+        "unresolved" in line
+        and "visual qa" in line
+        and "renderer" in line
+        and "available" in line
+        for line in blocked_rules
+    )
+
+    disclosure_rules = [
+        line
+        for line in completion.splitlines()
+        if "`structurally-verified-with-disclosure`" in line
+    ]
+    required = (
+        "only",
+        "content qa",
+        "structural qa",
+        "pass",
+        "visual qa",
+        "unavailable",
+        "no renderer",
+    )
+    assert any(all(term in line for term in required) for line in disclosure_rules)
+
+
+def test_tool_routing_describes_pixel_preserving_crops_accurately() -> None:
+    text = TOOL_ROUTING.read_text(encoding="utf-8")
+    assert "lossless crops" not in text
+    assert "pixel-preserving crops without resampling" in text
+    assert "PNG or another lossless output" in text
 
 
 def test_reconstructed_diagrams_require_fully_supported_structure() -> None:
