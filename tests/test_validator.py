@@ -558,6 +558,51 @@ def test_markdown_scanner_reports_full_missing_balanced_destination(
 
 
 @pytest.mark.parametrize(
+    "snippet",
+    (
+        "```markdown\n[example](references/not-real.md)\n```",
+        "~~~md\n[example](references/not-real.md)\n~~~",
+        "Inline example: `[example](references/not-real.md)`.",
+        "Inline example: ``[example](references/not-real.md)``.",
+    ),
+)
+def test_markdown_links_inside_code_are_ignored(
+    valid_repo: Path, validator, snippet: str
+) -> None:
+    readme = valid_repo / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8") + f"\n{snippet}\n",
+        encoding="utf-8",
+    )
+
+    assert "markdown.missing-reference" not in codes(
+        validator.validate_repository(valid_repo)
+    )
+
+
+def test_markdown_link_outside_code_is_still_validated(
+    valid_repo: Path, validator
+) -> None:
+    readme = valid_repo / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8")
+        + "\n`[ignored](references/code-only.md)`\n"
+        + "[real](references/not-real.md)\n",
+        encoding="utf-8",
+    )
+
+    findings = validator.validate_repository(valid_repo)
+
+    missing = [
+        finding
+        for finding in findings
+        if finding["code"] == "markdown.missing-reference"
+    ]
+    assert len(missing) == 1
+    assert "references/not-real.md" in missing[0]["message"]
+
+
+@pytest.mark.parametrize(
     ("relative", "cascade_codes"),
     (
         (
@@ -664,6 +709,44 @@ def test_generic_nature_citation_mention_is_not_a_branding_failure(
     )
 
     assert "identity.legacy" not in codes(validator.validate_repository(valid_repo))
+
+
+@pytest.mark.parametrize(
+    "text",
+    (
+        "References use Nature-style citations when the journal requires them.",
+        "References use Nature–style references when requested.",
+        "The bibliography follows Nature—style bibliography conventions.",
+        "参考文献可按 Nature 风格引用格式输出。",
+        "按期刊要求使用 Nature 风格参考文献。",
+    ),
+)
+def test_nature_citation_and_bibliography_contexts_are_allowed(
+    valid_repo: Path, validator, text: str
+) -> None:
+    readme = valid_repo / "README.md"
+    readme.write_text(text, encoding="utf-8")
+
+    assert "identity.legacy" not in codes(validator.validate_repository(valid_repo))
+
+
+@pytest.mark.parametrize(
+    "text",
+    (
+        "Use Nature-style slides by default.",
+        "Use Nature–style design for every deck.",
+        "Apply a Nature—style layout to the presentation.",
+        "Use a default Nature-style narrative.",
+        "默认采用 Nature 风格排版。",
+        "Install nature-paper2ppt here.",
+    ),
+)
+def test_nature_visual_branding_contexts_remain_rejected(
+    valid_repo: Path, validator, text: str
+) -> None:
+    (valid_repo / "README.md").write_text(text, encoding="utf-8")
+
+    assert "identity.legacy" in codes(validator.validate_repository(valid_repo))
 
 
 def test_historical_plans_and_generated_artifacts_are_excluded_from_legacy_scan(

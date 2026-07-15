@@ -25,10 +25,15 @@ FORBIDDEN_PLUGIN_COMPONENTS = {"agents", "apps", "hooks", "mcpServers", "setting
 TRIGGER_KEYS = {"id", "query", "should_trigger", "category"}
 MIN_TRIGGER_CASES_PER_SIDE = 10
 MIN_TRIGGER_CATEGORIES_PER_SIDE = 10
-LEGACY_PATTERNS = (
-    re.compile(r"nature-paper2ppt", re.IGNORECASE),
-    re.compile(r"\bnature[\s\-\u2010-\u2015]style\b", re.IGNORECASE),
-    re.compile(r"\bnature\s*风格", re.IGNORECASE),
+LEGACY_PRODUCT_PATTERN = re.compile(r"nature-paper2ppt", re.IGNORECASE)
+NATURE_STYLE_PATTERN = re.compile(
+    r"\bnature(?:[\s\-\u2010-\u2015]style\b|\s*风格)",
+    re.IGNORECASE,
+)
+ALLOWED_NATURE_STYLE_CONTEXT = re.compile(
+    r"^[\s:：,，-]*(?:citations?|references?|bibliograph(?:y|ies)|"
+    r"(?:的)?(?:引用|参考文献|参考书目|引文))",
+    re.IGNORECASE,
 )
 CONTROLLED_FILES = (
     Path("VERSION"),
@@ -243,6 +248,70 @@ def _active_markdown_files(root: Path) -> list[Path]:
     return [relative for relative in files if (root / relative).is_file()]
 
 
+def _blank_range(characters: list[str], start: int, end: int) -> None:
+    for index in range(start, end):
+        if characters[index] not in "\r\n":
+            characters[index] = " "
+
+
+def _mask_markdown_code(text: str) -> str:
+    """Mask fenced blocks and matched inline code spans while preserving offsets."""
+    characters = list(text)
+    offset = 0
+    fence_character: str | None = None
+    fence_length = 0
+    for line in text.splitlines(keepends=True):
+        line_without_ending = line.rstrip("\r\n")
+        if fence_character is None:
+            opener = re.match(r"^ {0,3}(`{3,}|~{3,})", line_without_ending)
+            if opener:
+                marker = opener.group(1)
+                fence_character = marker[0]
+                fence_length = len(marker)
+                _blank_range(characters, offset, offset + len(line))
+        else:
+            _blank_range(characters, offset, offset + len(line))
+            closer = re.match(
+                rf"^ {{0,3}}{re.escape(fence_character)}{{{fence_length},}}\s*$",
+                line_without_ending,
+            )
+            if closer:
+                fence_character = None
+                fence_length = 0
+        offset += len(line)
+
+    masked = "".join(characters)
+    index = 0
+    while index < len(masked):
+        if masked[index] != "`":
+            index += 1
+            continue
+        run_end = index
+        while run_end < len(masked) and masked[run_end] == "`":
+            run_end += 1
+        run_length = run_end - index
+        candidate = run_end
+        closing_end: int | None = None
+        while candidate < len(masked):
+            candidate = masked.find("`", candidate)
+            if candidate < 0:
+                break
+            candidate_end = candidate
+            while candidate_end < len(masked) and masked[candidate_end] == "`":
+                candidate_end += 1
+            if candidate_end - candidate == run_length:
+                closing_end = candidate_end
+                break
+            candidate = candidate_end
+        if closing_end is None:
+            index = run_end
+            continue
+        _blank_range(characters, index, closing_end)
+        masked = "".join(characters)
+        index = closing_end
+    return "".join(characters)
+
+
 def _markdown_link_targets(text: str) -> list[str]:
     """Return inline-link payloads while respecting escapes and balanced parentheses."""
     targets: list[str] = []
@@ -337,7 +406,7 @@ def validate_markdown_references(root: Path) -> list[dict[str, str]]:
         errors.extend(read_errors)
         if text is None:
             continue
-        for raw_target in _markdown_link_targets(text):
+        for raw_target in _markdown_link_targets(_mask_markdown_code(text)):
             local_target = _local_markdown_target(raw_target)
             if local_target is None:
                 continue
@@ -848,6 +917,18 @@ def _identity_surfaces(root: Path) -> list[Path]:
     return [relative for relative in files if (root / relative).is_file()]
 
 
+def _legacy_branding_match(text: str) -> str | None:
+    product = LEGACY_PRODUCT_PATTERN.search(text)
+    if product:
+        return product.group(0)
+    for style in NATURE_STYLE_PATTERN.finditer(text):
+        following_context = text[style.end() :]
+        if ALLOWED_NATURE_STYLE_CONTEXT.match(following_context):
+            continue
+        return style.group(0)
+    return None
+
+
 def validate_active_identity(root: Path) -> list[dict[str, str]]:
     """Reject the retired product name and branded default style on active surfaces."""
     errors: list[dict[str, str]] = []
@@ -856,17 +937,15 @@ def validate_active_identity(root: Path) -> list[dict[str, str]]:
         errors.extend(read_errors)
         if text is None:
             continue
-        for pattern in LEGACY_PATTERNS:
-            match = pattern.search(text)
-            if match:
-                errors.append(
-                    finding(
-                        "identity.legacy",
-                        path,
-                        f"forbidden legacy branding: {match.group(0)}",
-                    )
+        legacy_branding = _legacy_branding_match(text)
+        if legacy_branding:
+            errors.append(
+                finding(
+                    "identity.legacy",
+                    path,
+                    f"forbidden legacy branding: {legacy_branding}",
                 )
-                break
+            )
     return errors
 
 
