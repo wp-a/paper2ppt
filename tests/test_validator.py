@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 
 import pytest
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,14 @@ def valid_repo(tmp_path: Path) -> Path:
 
 def codes(findings: list[dict[str, str]]) -> set[str]:
     return {finding["code"] for finding in findings}
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, data: dict) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def test_current_repository_passes_validation(validator) -> None:
@@ -121,6 +130,186 @@ def test_manifest_marketplace_and_version_drift_are_detected(
     found = codes(validator.validate_repository(valid_repo))
     assert "release.version-drift" in found
     assert "marketplace.source" in found
+
+
+@pytest.mark.parametrize(
+    ("relative", "field", "value", "expected_code"),
+    (
+        (
+            "plugins/paper2ppt/.codex-plugin/plugin.json",
+            "skills",
+            "./wrong/",
+            "plugin.skills",
+        ),
+        (
+            "plugins/paper2ppt/.claude-plugin/plugin.json",
+            "skills",
+            ["./skills/wrong"],
+            "plugin.skills",
+        ),
+        (
+            "plugins/paper2ppt/.codex-plugin/plugin.json",
+            "homepage",
+            "https://example.com/wrong",
+            "plugin.url",
+        ),
+        (
+            "plugins/paper2ppt/.claude-plugin/plugin.json",
+            "repository",
+            "https://example.com/wrong",
+            "plugin.url",
+        ),
+        (
+            "plugins/paper2ppt/.claude-plugin/plugin.json",
+            "$schema",
+            "https://example.com/schema.json",
+            "plugin.schema",
+        ),
+    ),
+)
+def test_plugin_manifest_semantic_contract_is_validated(
+    valid_repo: Path,
+    validator,
+    relative: str,
+    field: str,
+    value,
+    expected_code: str,
+) -> None:
+    path = valid_repo / relative
+    data = read_json(path)
+    data[field] = value
+    write_json(path, data)
+
+    assert expected_code in codes(validator.validate_repository(valid_repo))
+
+
+@pytest.mark.parametrize(
+    ("relative", "forbidden_key"),
+    (
+        ("plugins/paper2ppt/.codex-plugin/plugin.json", "agents"),
+        ("plugins/paper2ppt/.codex-plugin/plugin.json", "apps"),
+        ("plugins/paper2ppt/.claude-plugin/plugin.json", "hooks"),
+        ("plugins/paper2ppt/.claude-plugin/plugin.json", "mcpServers"),
+        ("plugins/paper2ppt/.claude-plugin/plugin.json", "settings"),
+    ),
+)
+def test_plugin_manifests_reject_unused_components(
+    valid_repo: Path, validator, relative: str, forbidden_key: str
+) -> None:
+    path = valid_repo / relative
+    data = read_json(path)
+    data[forbidden_key] = []
+    write_json(path, data)
+
+    assert "plugin.components" in codes(validator.validate_repository(valid_repo))
+
+
+@pytest.mark.parametrize(
+    ("mutation", "expected_code"),
+    (
+        ("codex-policy", "marketplace.policy"),
+        ("codex-source", "marketplace.source"),
+        ("codex-category", "marketplace.category"),
+        ("claude-schema", "marketplace.schema"),
+        ("claude-source", "marketplace.source"),
+        ("claude-version", "release.version-drift"),
+    ),
+)
+def test_marketplace_semantic_contract_is_validated(
+    valid_repo: Path, validator, mutation: str, expected_code: str
+) -> None:
+    if mutation.startswith("codex-"):
+        path = valid_repo / ".agents/plugins/marketplace.json"
+        data = read_json(path)
+        entry = data["plugins"][0]
+        if mutation == "codex-policy":
+            entry["policy"] = {"installation": "REQUIRED", "authentication": "NONE"}
+        elif mutation == "codex-source":
+            entry["source"] = {"source": "local", "path": "./plugins/wrong"}
+        else:
+            entry["category"] = "Productivity"
+    else:
+        path = valid_repo / ".claude-plugin/marketplace.json"
+        data = read_json(path)
+        entry = data["plugins"][0]
+        if mutation == "claude-schema":
+            data["$schema"] = "https://example.com/marketplace.schema.json"
+        elif mutation == "claude-source":
+            entry["source"] = "./plugins/wrong"
+        else:
+            entry["version"] = "9.9.9"
+    write_json(path, data)
+
+    assert expected_code in codes(validator.validate_repository(valid_repo))
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected_code"),
+    (
+        ("displayName", "Wrong Product", "plugin.interface-display"),
+        ("shortDescription", "", "plugin.interface-short-description"),
+        ("defaultPrompt", [], "plugin.interface-default-prompt"),
+        (
+            "defaultPrompt",
+            ["Create slides without naming the product."],
+            "plugin.interface-default-prompt",
+        ),
+    ),
+)
+def test_codex_plugin_interface_contract_is_validated(
+    valid_repo: Path, validator, field: str, value, expected_code: str
+) -> None:
+    path = valid_repo / "plugins/paper2ppt/.codex-plugin/plugin.json"
+    data = read_json(path)
+    data["interface"][field] = value
+    write_json(path, data)
+
+    assert expected_code in codes(validator.validate_repository(valid_repo))
+
+
+@pytest.mark.parametrize(
+    ("mutation", "expected_code"),
+    (
+        ("malformed", "codex-ui.yaml"),
+        ("display-name", "codex-ui.display-name"),
+        ("short-description", "codex-ui.short-description"),
+        ("english-prompt", "codex-ui.default-prompt"),
+        ("missing-skill-token", "codex-ui.default-prompt"),
+        ("implicit-policy", "codex-ui.policy"),
+        ("dependencies", "codex-ui.dependencies"),
+    ),
+)
+def test_codex_ui_metadata_contract_is_validated(
+    valid_repo: Path, validator, mutation: str, expected_code: str
+) -> None:
+    path = (
+        valid_repo
+        / "plugins/paper2ppt/skills/paper2ppt/agents/openai.yaml"
+    )
+    if mutation == "malformed":
+        path.write_text("interface: [unterminated\n", encoding="utf-8")
+    else:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if mutation == "display-name":
+            data["interface"]["display_name"] = "Wrong Product"
+        elif mutation == "short-description":
+            data["interface"]["short_description"] = "太短"
+        elif mutation == "english-prompt":
+            data["interface"]["default_prompt"] = (
+                "Use $paper2ppt to create an editable academic presentation."
+            )
+        elif mutation == "missing-skill-token":
+            data["interface"]["default_prompt"] = "把这篇论文制作成中文学术汇报 PPTX。"
+        elif mutation == "implicit-policy":
+            data["policy"]["allow_implicit_invocation"] = False
+        else:
+            data["dependencies"] = {"tools": []}
+        path.write_text(
+            yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+
+    assert expected_code in codes(validator.validate_repository(valid_repo))
 
 
 @pytest.mark.parametrize(

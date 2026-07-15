@@ -15,6 +15,12 @@ import yaml
 
 PLUGIN_SKILL = Path("plugins/paper2ppt/skills/paper2ppt")
 RUNTIME_HELPERS = ("preflight.py", "inspect_pptx.py")
+PLUGIN_URL = "https://github.com/wp-a/paper2ppt"
+CLAUDE_PLUGIN_SCHEMA = "https://anthropic.com/claude-code/plugin.schema.json"
+CLAUDE_MARKETPLACE_SCHEMA = (
+    "https://anthropic.com/claude-code/marketplace.schema.json"
+)
+FORBIDDEN_PLUGIN_COMPONENTS = {"agents", "apps", "hooks", "mcpServers", "settings"}
 TRIGGER_KEYS = {"id", "query", "should_trigger", "category"}
 MIN_TRIGGER_CASES_PER_SIDE = 10
 MIN_TRIGGER_CATEGORIES_PER_SIDE = 10
@@ -257,8 +263,15 @@ def _plugin_entry(data: Any) -> dict[str, Any] | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def _version_value(root: Path) -> str:
+    try:
+        return (root / "VERSION").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
 def validate_release_metadata(root: Path) -> list[dict[str, str]]:
-    """Keep VERSION, plugin manifests, and both marketplace entries aligned."""
+    """Validate the canonical release version file."""
     errors: list[dict[str, str]] = []
     version_text, version_errors = _read_text(root / "VERSION")
     errors.extend(version_errors)
@@ -267,12 +280,86 @@ def validate_release_metadata(root: Path) -> list[dict[str, str]]:
         errors.append(
             finding("release.version", "VERSION", "VERSION must be a semantic x.y.z release")
         )
+    return errors
 
-    manifest_paths = (
-        Path("plugins/paper2ppt/.codex-plugin/plugin.json"),
-        Path("plugins/paper2ppt/.claude-plugin/plugin.json"),
+
+def _contains_chinese(value: str) -> bool:
+    return any("\u4e00" <= character <= "\u9fff" for character in value)
+
+
+def _validate_codex_plugin_interface(
+    interface: Any, relative: Path
+) -> list[dict[str, str]]:
+    errors: list[dict[str, str]] = []
+    if not isinstance(interface, dict):
+        return [
+            finding(
+                "plugin.interface",
+                relative,
+                "Codex manifest interface must be a mapping",
+            )
+        ]
+    if interface.get("displayName") != "Paper2PPT":
+        errors.append(
+            finding(
+                "plugin.interface-display",
+                relative,
+                "Codex interface displayName must be Paper2PPT",
+            )
+        )
+    short_description = interface.get("shortDescription")
+    if not (
+        isinstance(short_description, str)
+        and 1 <= len(short_description.strip()) <= 64
+        and _contains_chinese(short_description)
+    ):
+        errors.append(
+            finding(
+                "plugin.interface-short-description",
+                relative,
+                "Codex shortDescription must be nonempty, Chinese-first, and at most 64 characters",
+            )
+        )
+    default_prompts = interface.get("defaultPrompt")
+    prompt_contract = (
+        isinstance(default_prompts, list)
+        and 1 <= len(default_prompts) <= 3
+        and all(
+            isinstance(prompt, str)
+            and 1 <= len(prompt.strip()) <= 128
+            and _contains_chinese(prompt)
+            and "Paper2PPT" in prompt
+            for prompt in default_prompts
+        )
     )
-    for relative in manifest_paths:
+    if not prompt_contract:
+        errors.append(
+            finding(
+                "plugin.interface-default-prompt",
+                relative,
+                "Codex defaultPrompt must contain 1-3 Chinese-first Paper2PPT prompts of at most 128 characters",
+            )
+        )
+    return errors
+
+
+def validate_plugin_metadata(root: Path) -> list[dict[str, str]]:
+    """Validate both plugin manifests against the approved package contract."""
+    errors: list[dict[str, str]] = []
+    version = _version_value(root)
+    manifests = (
+        (
+            Path("plugins/paper2ppt/.codex-plugin/plugin.json"),
+            "./skills/",
+            None,
+        ),
+        (
+            Path("plugins/paper2ppt/.claude-plugin/plugin.json"),
+            ["./skills/paper2ppt"],
+            CLAUDE_PLUGIN_SCHEMA,
+        ),
+    )
+    for relative, expected_skills, expected_schema in manifests:
         data, json_errors = _read_json(root / relative)
         errors.extend(json_errors)
         if not isinstance(data, dict):
@@ -285,6 +372,48 @@ def validate_release_metadata(root: Path) -> list[dict[str, str]]:
             )
         if data.get("license") != "MIT":
             errors.append(finding("release.license", relative, "manifest license must be MIT"))
+        if data.get("skills") != expected_skills:
+            errors.append(
+                finding(
+                    "plugin.skills",
+                    relative,
+                    f"manifest skills must equal {expected_skills!r}",
+                )
+            )
+        if data.get("homepage") != PLUGIN_URL or data.get("repository") != PLUGIN_URL:
+            errors.append(
+                finding(
+                    "plugin.url",
+                    relative,
+                    f"homepage and repository must both be {PLUGIN_URL}",
+                )
+            )
+        if expected_schema is not None and data.get("$schema") != expected_schema:
+            errors.append(
+                finding(
+                    "plugin.schema",
+                    relative,
+                    f"Claude plugin $schema must be {expected_schema}",
+                )
+            )
+        forbidden = sorted(FORBIDDEN_PLUGIN_COMPONENTS & set(data))
+        if forbidden:
+            errors.append(
+                finding(
+                    "plugin.components",
+                    relative,
+                    f"unused plugin components are forbidden: {', '.join(forbidden)}",
+                )
+            )
+        if relative.name == "plugin.json" and ".codex-plugin" in relative.parts:
+            errors.extend(_validate_codex_plugin_interface(data.get("interface"), relative))
+    return errors
+
+
+def validate_marketplace_metadata(root: Path) -> list[dict[str, str]]:
+    """Validate Codex and Claude marketplace discovery metadata."""
+    errors: list[dict[str, str]] = []
+    version = _version_value(root)
 
     codex_path = Path(".agents/plugins/marketplace.json")
     codex_data, json_errors = _read_json(root / codex_path)
@@ -301,10 +430,38 @@ def validate_release_metadata(root: Path) -> list[dict[str, str]]:
         errors.append(
             finding("marketplace.source", codex_path, "Codex source must point to ./plugins/paper2ppt")
         )
+    if codex_entry is not None:
+        if codex_entry.get("policy") != {
+            "installation": "AVAILABLE",
+            "authentication": "ON_INSTALL",
+        }:
+            errors.append(
+                finding(
+                    "marketplace.policy",
+                    codex_path,
+                    "Codex policy must use AVAILABLE installation and ON_INSTALL authentication",
+                )
+            )
+        if codex_entry.get("category") != "Research":
+            errors.append(
+                finding(
+                    "marketplace.category",
+                    codex_path,
+                    "Codex marketplace category must be Research",
+                )
+            )
 
     claude_path = Path(".claude-plugin/marketplace.json")
     claude_data, json_errors = _read_json(root / claude_path)
     errors.extend(json_errors)
+    if isinstance(claude_data, dict) and claude_data.get("$schema") != CLAUDE_MARKETPLACE_SCHEMA:
+        errors.append(
+            finding(
+                "marketplace.schema",
+                claude_path,
+                f"Claude marketplace $schema must be {CLAUDE_MARKETPLACE_SCHEMA}",
+            )
+        )
     claude_entry = _plugin_entry(claude_data)
     if claude_entry is None:
         errors.append(
@@ -319,6 +476,85 @@ def validate_release_metadata(root: Path) -> list[dict[str, str]]:
             errors.append(
                 finding("release.version-drift", claude_path, "marketplace version must match VERSION")
             )
+    return errors
+
+
+def validate_codex_ui_metadata(root: Path) -> list[dict[str, str]]:
+    """Validate packaged openai.yaml discovery metadata without unsafe YAML loading."""
+    relative = PLUGIN_SKILL / "agents/openai.yaml"
+    text, read_errors = _read_text(root / relative)
+    if text is None:
+        return [
+            finding("codex-ui.yaml", relative, error["message"])
+            for error in read_errors
+        ]
+    try:
+        metadata = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        return [finding("codex-ui.yaml", relative, f"invalid YAML: {error}")]
+    if not isinstance(metadata, dict):
+        return [finding("codex-ui.yaml", relative, "metadata must be a mapping")]
+
+    errors: list[dict[str, str]] = []
+    interface = metadata.get("interface")
+    if not isinstance(interface, dict):
+        interface = {}
+        errors.append(
+            finding("codex-ui.yaml", relative, "interface must be a mapping")
+        )
+    if interface.get("display_name") != "Paper2PPT":
+        errors.append(
+            finding(
+                "codex-ui.display-name",
+                relative,
+                "display_name must be Paper2PPT",
+            )
+        )
+    short_description = interface.get("short_description")
+    if not (
+        isinstance(short_description, str)
+        and 25 <= len(short_description.strip()) <= 64
+    ):
+        errors.append(
+            finding(
+                "codex-ui.short-description",
+                relative,
+                "short_description must contain 25-64 characters",
+            )
+        )
+    default_prompt = interface.get("default_prompt")
+    if not (
+        isinstance(default_prompt, str)
+        and "$paper2ppt" in default_prompt
+        and _contains_chinese(default_prompt)
+    ):
+        errors.append(
+            finding(
+                "codex-ui.default-prompt",
+                relative,
+                "default_prompt must be Chinese-first and explicitly invoke $paper2ppt",
+            )
+        )
+    policy = metadata.get("policy")
+    if not (
+        isinstance(policy, dict)
+        and policy.get("allow_implicit_invocation") is True
+    ):
+        errors.append(
+            finding(
+                "codex-ui.policy",
+                relative,
+                "allow_implicit_invocation must be true",
+            )
+        )
+    if "dependencies" in metadata:
+        errors.append(
+            finding(
+                "codex-ui.dependencies",
+                relative,
+                "dependencies are not declared for Paper2PPT",
+            )
+        )
     return errors
 
 
@@ -445,6 +681,9 @@ def validate_repository(root: Path) -> list[dict[str, str]]:
         validate_markdown_references,
         validate_plugin_mirror,
         validate_release_metadata,
+        validate_plugin_metadata,
+        validate_marketplace_metadata,
+        validate_codex_ui_metadata,
         validate_active_identity,
         validate_trigger_cases,
     )
