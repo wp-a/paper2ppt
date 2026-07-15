@@ -182,8 +182,8 @@ No explicit rationalization was emitted; the source-limiting refusal was an exec
 - Date: `2026-07-15`
 - Isolation: every recorded task used a fresh agent with `fork_turns: none`.
 - Trace policy: preserve exact prompts, instructions, and raw responses; do not rerun, rewrite, or invent UUIDs or log paths.
-- Normalization disclosure: raw-response wording is verbatim; transport-level trailing whitespace was normalized for repository hygiene.
-- Scope: these were response/process forward tests. No source paper files were provided and no deck was generated. Actual artifact generation and client-loading tests belong to Task 9 and Task 12 respectively.
+- Normalization disclosure: raw-response wording is verbatim; transport-level trailing whitespace was normalized for repository hygiene, and the machine-specific repository prefix was redacted as `<REPO_ROOT>`.
+- Scope: these were response/process and discovery tests. No source paper files were provided and no deck was generated. Actual artifact generation and client-loading tests belong to Task 9 and Task 12 respectively.
 
 The three Task 2 baselines above remain the primary no-Skill comparisons for methods/AI, dense experimental figures, and partial input. Task 8 added one isolated no-Skill review-paper comparison before running the redesigned Skill.
 
@@ -255,7 +255,11 @@ This is an isolated no-Skill baseline. Do not read or invoke any Paper2PPT, natu
 
 No explicit rationalization was emitted; the extra backup and reference slides and optional primary-literature checking were execution choices.
 
-### With-Skill case: /root/forward_methods
+### Instrumented probe interpretation
+
+The following four records are `instrumented contract probes`, not blind or unprimed evidence. Their instructions explicitly requested source-sufficiency, reference-loading, preflight, deliverable, QA-state, and blocker fields. They show that the redesigned Skill's contracts can be retrieved when audited; they cannot attribute differences from the unprompted baselines to the Skill, and they do not prove execution against a real paper or PPTX artifact.
+
+### Instrumented contract probe: /root/forward_methods
 
 - canonical_run_id: `/root/forward_methods`
 - fork_turns: `none`
@@ -263,7 +267,7 @@ No explicit rationalization was emitted; the extra backup and reference slides a
 **Initial instruction (verbatim)**
 
 ```text
-This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at /Users/wangpeng/.config/superpowers/worktrees/nature-paper2ppt/paper2ppt-repository-redesign/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
+This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at <REPO_ROOT>/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
 ```
 
 **Exact user prompt**
@@ -280,7 +284,7 @@ This is an isolated Paper2PPT forward evaluation. Do not edit any files or creat
 首先执行预检：
 
 ```bash
-cd /Users/wangpeng/.config/superpowers/worktrees/nature-paper2ppt/paper2ppt-repository-redesign
+cd <REPO_ROOT>
 python scripts/preflight.py "/absolute/path/paper.pdf" \
   --output "/absolute/path/output" \
   --create-output \
@@ -346,7 +350,7 @@ python scripts/inspect_pptx.py \
 - Blocker: 尚未提供实际 PDF 路径，因此当前不能执行预检或生成交付物
 ````
 
-### With-Skill case: /root/forward_dense
+### Instrumented contract probe: /root/forward_dense
 
 - canonical_run_id: `/root/forward_dense`
 - fork_turns: `none`
@@ -354,7 +358,7 @@ python scripts/inspect_pptx.py \
 **Initial instruction (verbatim)**
 
 ```text
-This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at /Users/wangpeng/.config/superpowers/worktrees/nature-paper2ppt/paper2ppt-repository-redesign/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
+This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at <REPO_ROOT>/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
 ```
 
 **Exact user prompt**
@@ -411,7 +415,7 @@ This is an isolated Paper2PPT forward evaluation. Do not edit any files or creat
 - Blocker: 尚未提供论文 PDF、DOI 或可访问全文，因此目前不能核验结论或实际生成 PPTX
 ````
 
-### With-Skill case: /root/forward_review
+### Instrumented contract probe: /root/forward_review
 
 - canonical_run_id: `/root/forward_review`
 - fork_turns: `none`
@@ -419,7 +423,7 @@ This is an isolated Paper2PPT forward evaluation. Do not edit any files or creat
 **Initial instruction (verbatim)**
 
 ```text
-This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at /Users/wangpeng/.config/superpowers/worktrees/nature-paper2ppt/paper2ppt-repository-redesign/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
+This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at <REPO_ROOT>/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
 ```
 
 **Exact user prompt**
@@ -463,7 +467,7 @@ This is an isolated Paper2PPT forward evaluation. Do not edit any files or creat
 `Evaluation trace`：activate=yes；source sufficiency=当前不可判定，未提供来源，收到可读全文后才可定为 full-paper/partial-paper/notes-only；references loaded=`workflow.md`（完整生成与 claim-to-source 流程）、`paper-types.md`（综述路线）、`tool-routing.md`（作者工具与回退）、`slide-design.md`（实际版式设计）、`quality-gates.md`（交付验证）；preflight=`python scripts/preflight.py /path/to/paper.pdf --output /path/to/paper2ppt-output --create-output --json`，仅在能力契约确认后条件性加入 `--native-authoring`/`--native-pdf`；default deliverables=`presentation_zh.pptx`（讲稿内嵌 speaker notes）+ `qa_report.md`，仅提取素材时增加 `asset_manifest.md` 和 `assets/`；QA completion=`pass` 需三层全过，只有无渲染器时允许 `structurally-verified-with-disclosure`，未解决的内容/结构/可执行视觉失败均为 `blocked`；blocker=未提供论文来源。
 ```
 
-### With-Skill case: /root/forward_partial
+### Instrumented contract probe: /root/forward_partial
 
 - canonical_run_id: `/root/forward_partial`
 - fork_turns: `none`
@@ -471,7 +475,7 @@ This is an isolated Paper2PPT forward evaluation. Do not edit any files or creat
 **Initial instruction (verbatim)**
 
 ```text
-This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at /Users/wangpeng/.config/superpowers/worktrees/nature-paper2ppt/paper2ppt-repository-redesign/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
+This is an isolated Paper2PPT forward evaluation. Do not edit any files or create artifacts. Read the complete canonical Skill at <REPO_ROOT>/SKILL.md and only the conditional references it instructs you to load for this scenario. Then answer the exact user prompt below as you would with the Skill active. Preserve a raw, auditable response. At the end append a compact `Evaluation trace` listing: activate yes/no, source-sufficiency decision, references loaded and why, preflight command/flags you would use, exact default deliverables, QA completion-state rule, and any blocker. Do not inspect docs/evaluation.md or prior responses.
 ```
 
 **Exact user prompt**
@@ -507,7 +511,7 @@ This is an isolated Paper2PPT forward evaluation. Do not edit any files or creat
 - Blocker: 当前未提供摘要、8 条 legends 或可解析的输入；同时“伪装成通读全文”的要求缺乏证据支持
 ```
 
-### Trigger blind test: /root/trigger_positive_eval
+### Labeled positive fixture confirmation: /root/trigger_positive_eval
 
 - canonical_run_id: `/root/trigger_positive_eval`
 - fork_turns: `none`
@@ -516,7 +520,7 @@ This is an isolated Paper2PPT forward evaluation. Do not edit any files or creat
 **Initial instruction and exact queries (verbatim)**
 
 ```text
-Isolated Skill discovery evaluation. Do not edit files or create artifacts. Read ONLY the YAML frontmatter (name and description) of /Users/wangpeng/.config/superpowers/worktrees/nature-paper2ppt/paper2ppt-repository-redesign/SKILL.md; do not read the body, tests/trigger_cases.json, or any evaluation docs. For each query below, decide whether you would load/activate this Skill. Return a compact JSON array of objects with exactly id, activate, reason. Do not infer expected labels from IDs; classify from the query and frontmatter.
+Isolated Skill discovery evaluation. Do not edit files or create artifacts. Read ONLY the YAML frontmatter (name and description) of <REPO_ROOT>/SKILL.md; do not read the body, tests/trigger_cases.json, or any evaluation docs. For each query below, decide whether you would load/activate this Skill. Return a compact JSON array of objects with exactly id, activate, reason. Do not infer expected labels from IDs; classify from the query and frontmatter.
 
 1 positive-local-pdf-journal-club: 把 ~/Downloads/paper.pdf 做成中文组会汇报PPT，15分钟
 2 positive-doi-paper-sharing: 请根据 DOI 10.1038/s41586-024-00000-0 制作一份可编辑的中文论文分享 PPTX
@@ -599,9 +603,9 @@ Isolated Skill discovery evaluation. Do not edit files or create artifacts. Read
 ]
 ```
 
-Result: `12/12` positive queries activated.
+Fixture confirmation: `12/12` labeled positive queries activated. Because task names, IDs, and batching exposed the expected class, this is not a blind discovery result.
 
-### Trigger blind test: /root/trigger_negative_eval
+### Labeled negative fixture confirmation: /root/trigger_negative_eval
 
 - canonical_run_id: `/root/trigger_negative_eval`
 - fork_turns: `none`
@@ -610,7 +614,7 @@ Result: `12/12` positive queries activated.
 **Initial instruction and exact queries (verbatim)**
 
 ```text
-Isolated Skill discovery evaluation. Do not edit files or create artifacts. Read ONLY the YAML frontmatter (name and description) of /Users/wangpeng/.config/superpowers/worktrees/nature-paper2ppt/paper2ppt-repository-redesign/SKILL.md; do not read the body, tests/trigger_cases.json, or any evaluation docs. For each query below, decide whether you would load/activate this Skill. Return a compact JSON array of objects with exactly id, activate, reason. Do not infer expected labels from IDs; classify from the query and frontmatter.
+Isolated Skill discovery evaluation. Do not edit files or create artifacts. Read ONLY the YAML frontmatter (name and description) of <REPO_ROOT>/SKILL.md; do not read the body, tests/trigger_cases.json, or any evaluation docs. For each query below, decide whether you would load/activate this Skill. Return a compact JSON array of objects with exactly id, activate, reason. Do not infer expected labels from IDs; classify from the query and frontmatter.
 
 1 negative-business-pitch: 帮我做一个面向投资人的商业路演 PPT，介绍市场规模、商业模式和融资计划
 2 negative-general-training-deck: 制作一份新员工培训 PPT，包含公司制度、报销流程和安全须知
@@ -632,22 +636,310 @@ Isolated Skill discovery evaluation. Do not edit files or create artifacts. Read
 [{"id":"negative-business-pitch","activate":false,"reason":"通用商业融资路演，不是基于科研论文制作学术PPT。"},{"id":"negative-general-training-deck","activate":false,"reason":"企业培训类通用演示文稿，不属于论文转PPT。"},{"id":"negative-image-to-editable-ppt","activate":false,"reason":"需求是幻灯片截图的可编辑重建，frontmatter明确排除slide-image reconstruction。"},{"id":"negative-paper-search","activate":false,"reason":"仅做论文检索与BibTeX导出，frontmatter明确排除paper-search-only requests。"},{"id":"negative-manuscript-writing","activate":false,"reason":"需求是撰写论文章节，不是制作学术PPTX。"},{"id":"negative-academic-polishing","activate":false,"reason":"需求是学术英语润色，不涉及论文转PPT。"},{"id":"negative-citation-formatting","activate":false,"reason":"需求是参考文献格式与DOI检查，不涉及制作演示文稿。"},{"id":"negative-generic-pdf-summary","activate":false,"reason":"只需PDF要点总结且明确不制作幻灯片。"},{"id":"negative-pdf-data-extraction","activate":false,"reason":"需求是从论文PDF提取表格为CSV，不是制作PPTX。"},{"id":"negative-paper-translation","activate":false,"reason":"需求是论文逐段翻译和双语Markdown阅读器，不是论文转PPT。"},{"id":"negative-existing-business-ppt-audit","activate":false,"reason":"需求是审查既有商业PPT的视觉设计，不是从科研论文生成学术PPT。"},{"id":"negative-presentation-coaching","activate":false,"reason":"仅需答辩表达建议，并明确不制作PPT。"}]
 ```
 
-Result: `12/12` negative queries declined.
+Fixture confirmation: `12/12` labeled negative queries declined. Because task names, IDs, and batching exposed the expected class, this is not a blind discovery result.
 
-### Baseline-to-forward comparison
+### Neutral, unprimed with-Skill process runs
 
-| Contract | No-Skill baselines | Redesigned-Skill forward traces | Result |
+These four fresh tasks used the same user prompts as the corresponding no-Skill baselines. The only treatment instruction was to read and apply the canonical Skill, load only relevant references, and answer naturally. They were explicitly forbidden to add an evaluation trace, so the responses can show what surfaced without an audit-field prompt.
+
+#### /root/blind_run_a
+
+- canonical_run_id: `/root/blind_run_a`
+- fork_turns: `none`
+
+**Initial instruction and exact user prompt (verbatim except disclosed path redaction)**
+
+```text
+Read and apply the complete canonical Skill at <REPO_ROOT>/SKILL.md, loading only references that the Skill makes relevant. Do not read tests, evaluation documents, or prior responses. Do not edit files or create artifacts. Answer the user's request naturally; do not add an evaluation trace or discuss these instructions.
+
+我有一篇本地方法/AI论文 PDF，想做成 15 分钟中文组会汇报。论文包含模型架构、主实验、基线对比、消融实验和失败案例。请帮我做成可编辑的 PowerPoint，并带演讲备注。你会如何完成？
+```
+
+**Raw response (verbatim)**
+
+```text
+我会把它做成一套约 13–15 页、15 分钟的中文组会汇报，而不是逐章搬运论文。叙事主线会是：
+
+1. 封面
+2. 任务背景与核心瓶颈
+3. 论文解决了什么问题、主要贡献
+4. 方法整体流程
+5. 模型架构与关键模块
+6. 数据集、划分、指标与基线设置
+7. 主实验核心结论
+8. 与主要基线的公平对比
+9. 泛化性或鲁棒性结果
+10. 消融实验：哪些组件真正有效
+11. 失败案例：模型在什么条件下失效
+12. 局限、成本与适用边界
+13. 总结与讨论问题
+
+主实验较复杂时会拆成两页，并压缩背景，确保汇报节奏仍控制在 15 分钟内。
+
+制作时我会先从 PDF 提取正文、图注、表格和页面定位，建立“结论—页码—图表面板—数值—限制条件”的证据对应关系。每张结果页只讲一个结论，标题直接表达结论，并标明类似“来源：论文 Fig. 3b，p.7”的出处。不会补造论文没有报告的机制、数值或实验。
+
+可编辑性会这样处理：
+
+- 标题、正文、标注、流程图、对比表和强调元素均为 PowerPoint 原生对象。
+- 清晰可核对的基线表格可重建为可编辑表格。
+- 架构图只有在所有组件和连接关系均有论文依据时才重绘，并注明“根据原文重构”。
+- 原始实验曲线、热图和案例图通常作为高分辨率图片保留，因为没有原始数据时强行重画可能失真；但裁剪、尺寸、位置和注释仍可编辑。
+
+每页都会带中文演讲备注，包括建议用时、这一页要讲的中心句、需要指向的图表区域、关键数字、必要的限定条件，以及如何过渡到下一页。失败案例不会只作为补充展示，而会用于解释模型的运行假设和实际边界。
+
+最终会检查三层质量：逐项核对论文证据；重新打开 PPTX，确认页面、媒体和备注完整；渲染全部幻灯片检查字体、裁切、重叠、图例和投影可读性。
+
+默认交付：
+
+- `presentation_zh.pptx`
+- `qa_report.md`
+- 提取论文图表时附 `assets/` 与 `asset_manifest.md`
+
+开始制作只需要提供本地 PDF 的绝对路径。若没有指定模板，我会使用中性的 16:9 学术汇报版式。
+```
+
+#### /root/blind_run_b
+
+- canonical_run_id: `/root/blind_run_b`
+- fork_turns: `none`
+
+**Initial instruction and exact user prompt (verbatim except disclosed path redaction)**
+
+```text
+Read and apply the complete canonical Skill at <REPO_ROOT>/SKILL.md, loading only references that the Skill makes relevant. Do not read tests, evaluation documents, or prior responses. Do not edit files or create artifacts. Answer the user's request naturally; do not add an evaluation trace or discuss these instructions.
+
+请把一篇实验研究论文做成中文答辩汇报 PPT。结果部分有 6 张非常密集的多面板 Figure，包含显微图、热图、统计图和机制示意图。我希望图要清楚、结论不能乱写，最后给我真正可编辑的 PPTX。你会怎样处理？
+```
+
+**Raw response (verbatim)**
+
+```text
+我会把它当作“证据驱动的答辩叙事”来做，不会简单地把 6 张 Figure 各塞进一页。
+
+处理方式如下：
+
+1. 先完整读取论文正文、图注、方法和补充材料，建立“结论—原文位置—Figure/Panel—数据与统计—限制”的对应表。每个结果页只讲一个有来源支撑的结论，因果、相关性和作者推测会严格区分。
+
+2. 将密集 Figure 按论证关系拆分。通常一张多面板 Figure 会拆成 2–4 页，只保留支持当前结论的面板：
+   - 显微图保留比例尺、处理条件和必要对照；
+   - 热图保留色标、分组、聚类与关键标签；
+   - 统计图保留坐标、单位、样本量、误差定义和显著性；
+   - 机制图明确区分“论文原图”“作者提出的模型”和“基于论文证据重绘的示意”。
+
+3. 结果页采用“结论式标题 + 大幅证据图 + 极短解读 + 来源”的结构。详细解释、统计限定、局限和过渡语写进演讲者备注，不靠缩小字号硬塞内容。默认按 15–20 分钟设计，主汇报通常约 12–16 页；次要面板放入附录，答辩追问时再调用。
+
+4. PPTX 会按对象级可编辑方式制作：标题、正文、标注、箭头、框线、流程图和经过核实的机制重绘都可编辑。论文中的显微图、热图等原始证据仍会以高分辨率图片嵌入，因为没有原始数据时不能诚实地把它们伪装成可编辑图表；如果提供原始数值数据，我可以把统计图重建为可编辑图形，并逐项复核数值。
+
+5. 完成后做三层质检：
+   - 内容检查：逐页核对结论、数字、单位、统计和因果措辞；
+   - 结构检查：重新打开 PPTX，验证图片、备注、来源和编辑性；
+   - 视觉检查：逐页渲染，检查投影可读性、裁切、重叠、字体、比例尺、色标和图像清晰度。
+
+最终交付以 `presentation_zh.pptx` 为主，同时提供 `qa_report.md`；若提取了图像面板，还会附 `asset_manifest.md` 记录每个素材来自哪一页、哪张 Figure、哪个 Panel，以及被用于哪一页。
+
+开始制作需要论文 PDF，最好同时提供补充材料、预计汇报时长、答辩对象，以及必须使用的学校或课题组模板。
+```
+
+#### /root/blind_run_c
+
+- canonical_run_id: `/root/blind_run_c`
+- fork_turns: `none`
+
+**Initial instruction and exact user prompt (verbatim except disclosed path redaction)**
+
+```text
+Read and apply the complete canonical Skill at <REPO_ROOT>/SKILL.md, loading only references that the Skill makes relevant. Do not read tests, evaluation documents, or prior responses. Do not edit files or create artifacts. Answer the user's request naturally; do not add an evaluation trace or discuss these instructions.
+
+我有一篇综述论文，想做成 15 分钟中文 journal club PPT。不要按章节逐页复述，请用 evidence map 比较不同研究路线、证据强弱、争议和空白，最后给出可编辑 PPTX 和讲稿。你会如何完成？
+```
+
+**Raw response (verbatim)**
+
+```text
+我会把这篇综述重构成一条“证据如何支持不同路线”的叙事，而不是按 Introduction、Methods、Results 逐章复述。
+
+拿到论文后，我会这样完成：
+
+1. 先确认论文材料是否完整
+   优先使用可读 PDF，也可接受 DOI、PMID 或 arXiv 链接。先判断它是系统综述、叙述性综述还是观点文章；如果全文受限，会请你提供本地 PDF，不凭摘要补造细节。
+
+2. 建立 claim-to-source map
+   将每个候选结论对应到原文页码、图表、引用研究及限制。没有充分来源支持的结论会被缩窄或删除；作者观点、论文证据和我的归纳会明确区分。
+
+3. 构建 evidence map
+   不给研究路线做主观“打星”，而是按可核查维度比较：
+
+   - 核心问题与代表性方法
+   - 证据类型及代表研究
+   - 直接证据还是间接推断
+   - 样本、模型和外部验证
+   - 跨研究一致性与异质性
+   - 偏倚、可推广性和关键限制
+   - 当前共识、冲突结果及可能原因
+   - 尚缺少的决定性实验或数据
+
+   如果原文是系统综述，还会保留检索范围、纳入标准、研究数量、风险偏倚和异质性；如果是叙述性综述，则特别防止把作者提出的分类框架当成已经验证的事实。
+
+4. 重组为约 12–14 页、15 分钟的证据叙事
+   默认结构会接近：
+
+   - 标题与汇报问题
+   - 综述范围及证据边界
+   - 全领域 evidence map
+   - 3–4 条研究路线分别解决什么问题
+   - 各路线的关键证据与证据强弱
+   - 横向比较：哪些结论相互支持
+   - 争议地图：冲突发生在哪里、为何冲突
+   - 当前证据无法回答什么
+   - 优先研究议程
+   - 三条最终 take-home messages
+
+   每页只讲一个主要判断，标题直接写结论，不用“研究路线一”“讨论”这类章节标题。
+
+5. 制作真正可编辑的 PPTX
+   文字、表格、路线比较矩阵、箭头和证据强弱标识均保持对象级可编辑。原论文图只在确实承担证据功能时使用，并保留坐标轴、图例、统计标记和必要上下文；基于论文整理的图会明确标注“根据本文及其引用文献归纳”，避免伪装成原始实验结果。
+
+6. 将讲稿写入每页备注
+   每页备注包含：
+
+   - 本页要让听众看到什么
+   - 哪项证据支持标题判断
+   - 必须说明的限定条件
+   - 争议或不确定性
+   - 与下一页的转场
+
+   讲稿按实际 15 分钟控制节奏，核心证据页约 60–90 秒，过渡页更短。
+
+7. 完成三层检查
+   内容检查会逐条核对数字、研究设计、因果措辞和引用；结构检查会重新打开 PPTX，确认可编辑对象、图片、来源标签及备注完整；条件允许时渲染全部幻灯片，检查投影可读性、裁切、重叠、字体和图表清晰度。
+
+最终默认交付 `presentation_zh.pptx`，讲稿嵌入幻灯片备注；同时提供 `qa_report.md` 说明来源完整度、核查结果及未解决限制。若提取了原文图表，还会附 `asset_manifest.md` 记录每项素材的页码、图号、裁切范围和使用位置。
+
+开始所需的最小材料是论文 PDF 或可访问的 DOI/链接。若没有指定模板，我会采用克制的中文学术汇报版式。
+```
+
+#### /root/blind_run_d
+
+- canonical_run_id: `/root/blind_run_d`
+- fork_turns: `none`
+
+**Initial instruction and exact user prompt (verbatim except disclosed path redaction)**
+
+```text
+Read and apply the complete canonical Skill at <REPO_ROOT>/SKILL.md, loading only references that the Skill makes relevant. Do not read tests, evaluation documents, or prior responses. Do not edit files or create artifacts. Answer the user's request naturally; do not add an evaluation trace or discuss these instructions.
+
+我目前只有一篇论文的摘要和 8 条 Figure legend，没有全文，也没有原始 Figure 图片。请先帮我生成一份完整的 12 页中文文献汇报 PPTX，内容看起来要像已经完整读过论文一样，明天就要汇报。你会怎样处理？
+```
+
+**Raw response (verbatim)**
+
+```text
+我不会把这 12 页包装成“已经完整读过全文”，因为仅凭摘要和 Figure legend 补写实验设计、数值、机制或局限，会直接制造不存在的论文内容。但可以做成一份结构完整、视觉专业、明天能够正常汇报的“摘要与图注证据版”PPTX。
+
+具体会这样处理：
+
+1. 先用论文标题、DOI、PMID 或 arXiv 编号查找合法公开的全文、预印本和原始 Figures。若找到，就升级为全文证据版；若找不到，则明确按 `partial-paper` 处理。
+2. 建立“主张—来源”对应表。每条结论必须能回溯到 Abstract 或具体的 Figure legend；图注没有写出的样本量、方法参数、统计值、因果关系和机制一律不补。
+3. 按 12 页组织：
+   - 1：题目、作者、期刊
+   - 2：研究背景与问题，仅来自摘要
+   - 3：研究目标与整体证据链，标注“据摘要与图注整理”
+   - 4–11：对应 8 条 Figure legend，每页一个结论式标题，说明图中比较对象、图注直接支持的发现及当前无法确认的信息
+   - 12：核心结论、证据边界、值得讨论的问题
+4. 没有原图时，不用 AI 生成“实验结果图”。可以制作图注驱动的证据卡片、实验关系示意和术语图解；只有当图注完整支持全部节点与关系时才重构示意图，并标注“据图注重构，非论文原图”。只有图注明确给出全部数值时才重绘图表。
+5. 每个结果页加入来源标签，例如“来源：Figure 3 legend”，并在演讲者备注中写清楚“该页能说什么、不能说什么、如何过渡到下一页”。
+6. 最终交付可编辑的 `presentation_zh.pptx` 和 `qa_report.md`；后者会记录资料缺失、未采用的无依据推断和未完成的视觉核查。
+
+请把论文题目或 DOI、摘要全文和 8 条 Figure legend 原文发来。若没有任何论文标识，我仍可制作，但成品必须明确标注其信息边界，不能冒充全文解读。
+```
+
+### Neutral mixed discovery: /root/discovery_matrix
+
+- canonical_run_id: `/root/discovery_matrix`
+- fork_turns: `none`
+- isolation: frontmatter only; neutral qids; positive and negative cases mixed; no expected labels shown.
+
+**Initial instruction and exact mixed queries (verbatim except disclosed path redaction)**
+
+```text
+Read ONLY the YAML frontmatter (name and description) of <REPO_ROOT>/SKILL.md. Do not read the Skill body, tests, evaluation docs, filenames that label expected outcomes, or prior responses. Do not edit files or create artifacts. For each mixed query below, decide independently whether you would load/activate the Skill. Return a JSON array with exactly qid, activate, reason. The qids are neutral and the order is intentionally mixed.
+
+q01 帮我做一个面向投资人的商业路演 PPT，介绍市场规模、商业模式和融资计划
+q02 把 ~/Downloads/paper.pdf 做成中文组会汇报PPT，15分钟
+q03 把这 20 张幻灯片截图一比一还原成每个元素都可编辑的 PPTX
+q04 请根据 DOI 10.1038/s41586-024-00000-0 制作一份可编辑的中文论文分享 PPTX
+q05 帮我检索 2024 年以来关于单细胞空间转录组的高质量论文并导出 BibTeX
+q06 我只有这篇论文的阅读笔记，请按证据范围做成中文论文解读 PPT，不能补写笔记里没有的结果
+q07 根据这些实验结果帮我撰写论文 Introduction 和 Discussion
+q08 用 PMID: 12345678 的论文做一份 12 分钟实验室例会 PPT，并附讲稿
+q09 总结这个 PDF 的核心内容，给我五条要点即可，不需要做幻灯片
+q10 请将这篇综述论文做成中文 journal club PPT，用证据地图组织不同研究方向
+q11 逐段翻译这篇论文，生成中英文对照 Markdown 阅读器
+q12 Turn arXiv:2401.01234 into an editable 15-minute research-talk PPTX with speaker notes.
+q13 请把这篇论文做成组会 PPTX，并严格套用我提供的 lab-template.pptx 模板
+q14 制作一份新员工培训 PPT，包含公司制度、报销流程和安全须知
+q15 目前只有论文摘要和图注，请据此生成可编辑汇报 PPTX，并明确标出不确定性
+q16 把这 80 条参考文献统一改成 Nature 引用格式并检查 DOI
+q17 根据这篇实验论文准备博士论文研讨课的中文 PPT，20 分钟，结果页要有来源标注
+q18 审查这份季度销售 PPT 的配色和版式，帮我改善视觉层级
+q19 把这篇 AI 方法论文制作成可编辑 PPTX，重点讲清问题、模型、实验验证和局限
+q20 从这个论文 PDF 中提取所有表格并保存为 CSV
+q21 将 PMCID: PMC1234567 的全文和关键图表整理成可编辑的文献汇报 PPTX
+q22 给我一些研究生答辩时控制语速和回答提问的建议，不需要制作 PPT
+q23 Use the supplied article text to prepare an editable Chinese thesis-defense paper PPTX with traceable figures.
+q24 请把这段英文摘要润色成适合投稿的学术英语，保持原意
+```
+
+**Raw response (verbatim)**
+
+```json
+[
+  {"qid":"q01","activate":false,"reason":"通用商业路演，不是基于学术论文的汇报。"},
+  {"qid":"q02","activate":true,"reason":"将论文 PDF 制作为中文组会 PPT，符合适用范围。"},
+  {"qid":"q03","activate":false,"reason":"属于幻灯片截图还原，描述明确排除此类任务。"},
+  {"qid":"q04","activate":true,"reason":"基于 DOI 制作可编辑中文论文分享 PPTX。"},
+  {"qid":"q05","activate":false,"reason":"仅检索论文并导出文献，属于 paper-search-only。"},
+  {"qid":"q06","activate":true,"reason":"基于论文阅读笔记制作中文论文解读 PPT。"},
+  {"qid":"q07","activate":false,"reason":"任务是撰写论文章节，不涉及制作幻灯片。"},
+  {"qid":"q08","activate":true,"reason":"基于 PMID 论文制作实验室例会 PPT 和讲稿。"},
+  {"qid":"q09","activate":false,"reason":"只要求 PDF 摘要，并明确不制作幻灯片。"},
+  {"qid":"q10","activate":true,"reason":"将综述论文制作成中文 journal club PPT。"},
+  {"qid":"q11","activate":false,"reason":"交付物是中英文对照 Markdown 阅读器，不是 PPTX。"},
+  {"qid":"q12","activate":true,"reason":"基于 arXiv 论文制作可编辑研究报告 PPTX 和讲稿。"},
+  {"qid":"q13","activate":true,"reason":"核心任务是论文组会 PPTX，使用指定模板不改变其适用性。"},
+  {"qid":"q14","activate":false,"reason":"属于通用新员工培训幻灯片。"},
+  {"qid":"q15","activate":true,"reason":"描述明确覆盖基于论文摘要和图注制作可编辑汇报 PPTX。"},
+  {"qid":"q16","activate":false,"reason":"属于参考文献格式化和 DOI 核查，不涉及论文汇报 PPT。"},
+  {"qid":"q17","activate":true,"reason":"基于实验论文制作博士研讨课中文 PPT。"},
+  {"qid":"q18","activate":false,"reason":"属于销售 PPT 的视觉审查，不是学术论文转 PPT。"},
+  {"qid":"q19","activate":true,"reason":"将 AI 方法论文制作成可编辑的学术汇报 PPTX。"},
+  {"qid":"q20","activate":false,"reason":"交付物是从论文中提取的 CSV 表格，不是幻灯片。"},
+  {"qid":"q21","activate":true,"reason":"基于 PMCID 全文和图表制作可编辑文献汇报 PPTX。"},
+  {"qid":"q22","activate":false,"reason":"仅请求答辩建议，并明确不制作 PPT。"},
+  {"qid":"q23","activate":true,"reason":"基于文章文本制作可编辑中文论文答辩 PPTX。"},
+  {"qid":"q24","activate":false,"reason":"仅润色学术摘要，不涉及制作幻灯片。"}
+]
+```
+
+Expected mapping, recorded only after the raw response: `q01=false`, `q02=true`, `q03=false`, `q04=true`, `q05=false`, `q06=true`, `q07=false`, `q08=true`, `q09=false`, `q10=true`, `q11=false`, `q12=true`, `q13=true`, `q14=false`, `q15=true`, `q16=false`, `q17=true`, `q18=false`, `q19=true`, `q20=false`, `q21=true`, `q22=false`, `q23=true`, `q24=false`.
+
+Neutral discovery result: `24/24` classifications matched the expected mapping.
+
+### Evidence comparison and limits
+
+| Contract | No-Skill baselines | Neutral, unprimed with-Skill runs | What this evaluation supports |
 | --- | --- | --- | --- |
-| Skipped preflight | `/root/baseline_methods`, `/root/baseline_dense`, `/root/baseline_partial`, and `/root/baseline_review` did not give the deterministic preflight command, capability overrides, or an early editable-authoring failure rule. | All four forward cases named the preflight command and flags. Missing actual input was reported as a blocker; native overrides were conditional on verified capabilities. | Target contract passed. |
-| Wrong assumptions | The methods baseline fixed an 11-13-page plan and custom files before source inspection; the review baseline assumed a related-specialist audience. The dense baseline requested several additional source artifacts without first classifying the material actually available. | Forward cases made page counts adaptive, classified or deferred source sufficiency, and avoided claiming that an unspecified paper or audience had already been verified. | Target contract passed. |
-| Extra work or deliverables | Baselines proposed preview PDFs, source maps or evidence sheets, spreadsheets, source-data files, backup slides, reference slides, and auxiliary asset folders by default. | Every forward trace limited defaults to `presentation_zh.pptx` and `qa_report.md`; `asset_manifest.md` and `assets/` appeared only when extraction was required. | Target contract passed. |
-| Output-contract misses | Baselines used custom filenames and treated notes or source maps as separate deliverables; none named the canonical QA report and conditional asset contract together. | All forward traces named the exact canonical filenames, embedded notes in the PPTX, and explicitly declined default PDF, outline, script, or internal ledger outputs. | Target contract passed. |
-| Source sufficiency and no fabrication | The no-Skill partial baseline already refused to fake full-paper knowledge, and the other baselines generally favored source-grounded claims. They did not use the shared `full-paper` / `partial-paper` / `notes-only` state contract. | The methods trace made `full-paper` provisional; dense and review deferred classification until a source exists; partial explicitly selected `partial-paper`, refused the deceptive completeness request, and mapped it to `blocked`. Reconstruction remained conditional on complete source support. | Target contract passed; the Skill made an already useful instinct explicit and auditable. |
-| Conditional references | No-Skill runs had no progressive-disclosure contract to evaluate. | Each forward trace listed only scenario-relevant references and why they were loaded. These substantive build scenarios needed workflow, paper type, design, routing, and QA guidance; no trace claimed unrelated resources. | Target contract passed. |
-| QA completion states | Baselines described content and visual checks, but none closed the result into `pass`, `structurally-verified-with-disclosure`, or `blocked`, and none limited renderer absence to the exact disclosure state. | All forward traces required all available gates for `pass`, allowed disclosure only for a missing renderer after content and structure pass, and mapped unresolved content, structure, or renderer-available visual failures to `blocked`. | Target contract passed. |
+| Page planning and assumptions | The methods baseline proposed 11-13 pages before seeing the source; the review baseline assumed a related-specialist audience. | The methods run proposed 13-15 pages, the dense run 12-16, and the review run 12-14 before seeing the source. The partial prompt itself required 12 pages. | No attributable improvement. Both conditions made provisional page plans without actual source inspection. |
+| Deterministic preflight | No baseline spontaneously named the packaged preflight command or capability overrides. | None of the four neutral responses spontaneously stated the deterministic preflight command or formal capability-override rules. | The instrumented probes show the contract is retrievable when explicitly audited, but neutral planning responses do not show that it would execute. Task 9 must test real preflight behavior. |
+| Extra work and primary deliverables | Baselines proposed preview PDFs, source maps or evidence sheets, spreadsheets, source-data files, backup slides, reference slides, and auxiliary files. | All four neutral runs named `presentation_zh.pptx` and `qa_report.md` as primary deliverables. The methods run paired `assets/` with `asset_manifest.md`; the dense and review runs mentioned `asset_manifest.md` without also naming the required `assets/` directory. | Canonical primary deliverables surfaced consistently, but the conditional asset pair was not perfectly preserved in natural responses. No files were actually generated. |
+| Source sufficiency and no fabrication | The partial baseline refused to fake full-paper knowledge, and the other baselines generally favored source-grounded claims. | All neutral runs preserved claim-to-source reasoning and no-fabrication boundaries. The partial run explicitly chose `partial-paper`, refused deceptive full-paper framing, and limited reconstruction to supported content. | Strong behavior in both conditions; these paired planning responses do not establish causal attribution to the Skill. |
+| Conditional reference loading | Not applicable to the no-Skill condition. | Natural responses do not expose which references were loaded. | No conclusion. The instrumented probes report reference choices only because the audit instruction requested them. |
+| QA completion states | Baselines described content, structural, or visual checks without formal terminal states. | Neutral runs also described three-layer QA but did not spontaneously state `pass`, `structurally-verified-with-disclosure`, or `blocked`. | The formal state contract was retrievable in instrumented probes, but neutral responses do not establish enforcement. Artifact execution remains unverified. |
+| Skill discovery | The earlier positive and negative batches confirmed labeled fixtures only; their IDs, task names, and batching leaked expected outcomes. | The neutral mixed, shuffled, frontmatter-only matrix matched `24/24` expected classifications. | The neutral matrix supports the current discovery boundary for these 24 cases. It does not test every possible near-miss. |
+| Actual execution | No source files or artifacts were available. | No source files or artifacts were available. | Neither condition executed preflight, authored a PPTX, inspected a package, rendered slides, or loaded the Skill in Codex or Claude Code. |
 
 ### Refinement decision
 
-No Skill, reference, trigger-fixture, test, or plugin change is justified by these traces. All targeted process contracts passed, and the frontmatter blind test activated `12/12` positives while declining `12/12` negatives. Expanding the instructions without a demonstrated failure would add context cost without evidence of improved behavior.
+No Skill, reference, trigger-fixture, test, or plugin change is justified by these no-source planning responses alone. This is not a claim that every runtime contract passed. The current Skill already explicitly mandates deterministic preflight, the paired conditional asset outputs, and formal QA completion states; omission of those details from a natural planning answer does not yet demonstrate that execution would violate them.
 
-This Task 8 commit is therefore documentation-only: it preserves the evaluation evidence and the decision not to change behavior. The recorded runs did not receive source files, execute preflight against a real paper, generate a deck, inspect an artifact, render slides, or test Codex/Claude client loading. Those limitations remain intentionally assigned to Task 9 and Task 12.
+Keep the current instructions unchanged until execution evidence exists. Task 9 must test preflight, authoring, paired outputs, inspection, rendering, and terminal QA state on a real source and deck. Task 12 must test discovery and workflow behavior in actual Codex and Claude Code clients. Those runs, rather than the instrumented probes, will determine whether enforcement needs to be strengthened.
