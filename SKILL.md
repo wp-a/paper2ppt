@@ -41,9 +41,13 @@ For a narrow existing-deck audit or repair, load only guidance relevant to the r
 - Give each result slide a conclusion-style title, one claim, a source label, and notes explaining evidence and limits.
 - Trace assets by source location, figure or table, panel, crop status, and destination slide.
 
+Read [adaptive slide design](references/slide-design.md) only when designing or revising layouts or correcting visual defects.
+
 ## Tool routing
 
 Prefer available presentation tools; otherwise use cross-platform PyMuPDF and Pillow for extraction and `python-pptx` for authoring. Install dependencies only when permitted.
+
+After preflight, read [tool routing](references/tool-routing.md) when selecting or falling back between extraction, authoring, notes, or rendering tools.
 
 ## Quality gates
 
@@ -52,6 +56,8 @@ Run all available gates before delivery:
 1. Check content: source alignment, numbers, labels, marked inferences, and source sufficiency.
 2. Reopen the PPTX; confirm editability, media, notes, source labels, and files.
 3. If possible, render every slide and inspect clipping, overlap, readability, contrast, and figures. Otherwise record missing visual QA in `qa_report.md`.
+
+Read [quality gates](references/quality-gates.md) before final verification or when fixing QA failures.
 
 ## Output contract
 

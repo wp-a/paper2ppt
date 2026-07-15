@@ -73,6 +73,35 @@ def test_skill_loads_references_only_when_the_task_needs_them() -> None:
     assert "load only" in text
 
 
+def test_conditional_references_cover_design_routing_and_qa() -> None:
+    skill = SKILL.read_text(encoding="utf-8")
+    expected = {
+        "references/slide-design.md": ("figure-led", "conclusion-style title", "50/50"),
+        "references/tool-routing.md": ("Codex", "Claude Code", "python-pptx"),
+        "references/quality-gates.md": ("content QA", "structural QA", "visual QA"),
+    }
+    for relative, phrases in expected.items():
+        assert relative in skill
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        assert all(phrase in text for phrase in phrases)
+
+    assert re.search(
+        r"Read .*slide-design\.md.* only when .*designing or revising layouts.*visual defects",
+        skill,
+        re.IGNORECASE,
+    )
+    assert re.search(
+        r"After preflight, read .*tool-routing\.md.* when selecting or falling back between .*authoring.*rendering tools",
+        skill,
+        re.IGNORECASE,
+    )
+    assert re.search(
+        r"Read .*quality-gates\.md.* before final verification or when fixing QA failures",
+        skill,
+        re.IGNORECASE,
+    )
+
+
 def test_reconstructed_diagrams_require_fully_supported_structure() -> None:
     for path in (SKILL, WORKFLOW):
         text = path.read_text(encoding="utf-8").lower()
