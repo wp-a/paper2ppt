@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import sys
 from typing import Any, Iterable
+from urllib.parse import unquote
 
 import yaml
 
@@ -26,9 +27,27 @@ MIN_TRIGGER_CASES_PER_SIDE = 10
 MIN_TRIGGER_CATEGORIES_PER_SIDE = 10
 LEGACY_PATTERNS = (
     re.compile(r"nature-paper2ppt", re.IGNORECASE),
-    re.compile(r"\bnature[ -]style\b", re.IGNORECASE),
+    re.compile(r"\bnature[\s\-\u2010-\u2015]style\b", re.IGNORECASE),
+    re.compile(r"\bnature\s*风格", re.IGNORECASE),
 )
-MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+CONTROLLED_FILES = (
+    Path("VERSION"),
+    Path("SKILL.md"),
+    Path(".agents/plugins/marketplace.json"),
+    Path(".claude-plugin/marketplace.json"),
+    Path("plugins/paper2ppt/.codex-plugin/plugin.json"),
+    Path("plugins/paper2ppt/.claude-plugin/plugin.json"),
+    PLUGIN_SKILL / "SKILL.md",
+    PLUGIN_SKILL / "agents/openai.yaml",
+    Path("scripts/preflight.py"),
+    Path("scripts/inspect_pptx.py"),
+    Path("tests/trigger_cases.json"),
+)
+CONTROLLED_TREES = (
+    Path("references"),
+    PLUGIN_SKILL / "references",
+    PLUGIN_SKILL / "scripts",
+)
 
 
 def finding(code: str, path: Path | str, message: str) -> dict[str, str]:
@@ -36,51 +55,129 @@ def finding(code: str, path: Path | str, message: str) -> dict[str, str]:
     return {"code": code, "path": Path(path).as_posix(), "message": message}
 
 
-def _read_text(path: Path) -> tuple[str | None, list[dict[str, str]]]:
+def _read_text(
+    root: Path, relative: Path
+) -> tuple[str | None, list[dict[str, str]]]:
+    path = root / relative
     try:
         return path.read_text(encoding="utf-8"), []
-    except (OSError, UnicodeError) as error:
-        return None, [finding("file.unreadable", path, str(error))]
+    except UnicodeError:
+        return None, [finding("file.unreadable", relative, "file is not valid UTF-8")]
+    except OSError as error:
+        message = error.strerror or type(error).__name__
+        return None, [finding("file.unreadable", relative, message)]
 
 
-def _read_json(path: Path) -> tuple[Any | None, list[dict[str, str]]]:
-    text, errors = _read_text(path)
+def _read_json(root: Path, relative: Path) -> tuple[Any | None, list[dict[str, str]]]:
+    text, errors = _read_text(root, relative)
     if text is None:
         return None, errors
     try:
         return json.loads(text), []
     except json.JSONDecodeError as error:
-        return None, [finding("json.malformed", path, str(error))]
+        return None, [finding("json.malformed", relative, str(error))]
 
 
-def _parse_skill(path: Path) -> tuple[dict[str, Any] | None, str, list[dict[str, str]]]:
-    text, errors = _read_text(path)
+def _parse_skill(
+    root: Path, relative: Path
+) -> tuple[dict[str, Any] | None, str, list[dict[str, str]]]:
+    text, errors = _read_text(root, relative)
     if text is None:
         return None, "", errors
     match = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.DOTALL)
     if not match:
         return None, text, [
-            finding("skill.frontmatter", path, "missing or malformed YAML frontmatter")
+            finding("skill.frontmatter", relative, "missing or malformed YAML frontmatter")
         ]
     try:
         metadata = yaml.safe_load(match.group(1))
     except yaml.YAMLError as error:
         return None, text[match.end() :], [
-            finding("skill.frontmatter", path, f"invalid YAML frontmatter: {error}")
+            finding("skill.frontmatter", relative, f"invalid YAML frontmatter: {error}")
         ]
     if not isinstance(metadata, dict):
         return None, text[match.end() :], [
-            finding("skill.frontmatter", path, "frontmatter must be a mapping")
+            finding("skill.frontmatter", relative, "frontmatter must be a mapping")
         ]
     return metadata, text[match.end() :], []
+
+
+def _unsafe_controlled_component(root: Path, relative: Path) -> Path | None:
+    boundary = root.resolve(strict=False)
+    if root.is_symlink():
+        return Path(".")
+    current = root
+    traversed = Path()
+    for part in relative.parts:
+        current /= part
+        traversed /= part
+        if current.is_symlink():
+            return traversed
+    resolved = current.resolve(strict=False)
+    if resolved != boundary and not resolved.is_relative_to(boundary):
+        return relative
+    return None
+
+
+def _controlled_tree_symlinks(root: Path, relative: Path) -> set[Path]:
+    unsafe: set[Path] = set()
+    component = _unsafe_controlled_component(root, relative)
+    if component is not None:
+        unsafe.add(component)
+        return unsafe
+    directory = root / relative
+    if not directory.is_dir():
+        return unsafe
+    try:
+        children = sorted(directory.iterdir())
+    except OSError:
+        return unsafe
+    for child in children:
+        child_relative = child.relative_to(root)
+        component = _unsafe_controlled_component(root, child_relative)
+        if component is not None:
+            unsafe.add(component)
+        elif child.is_dir():
+            unsafe.update(_controlled_tree_symlinks(root, child_relative))
+    return unsafe
+
+
+def validate_controlled_paths(root: Path) -> list[dict[str, str]]:
+    """Reject controlled paths that use symlinks or resolve outside the repo."""
+    unsafe: set[Path] = set()
+    if root.is_symlink():
+        unsafe.add(Path("."))
+    else:
+        files = list(CONTROLLED_FILES)
+        try:
+            files.extend(
+                child.relative_to(root)
+                for child in root.iterdir()
+                if child.name.startswith("README") and child.suffix == ".md"
+            )
+        except OSError:
+            pass
+        for relative in files:
+            component = _unsafe_controlled_component(root, relative)
+            if component is not None:
+                unsafe.add(component)
+        for relative in CONTROLLED_TREES:
+            unsafe.update(_controlled_tree_symlinks(root, relative))
+    return [
+        finding(
+            "path.unsafe",
+            relative,
+            "controlled path uses a symlink component or resolves outside the repository",
+        )
+        for relative in sorted(unsafe)
+    ]
 
 
 def validate_skill_frontmatter(root: Path) -> list[dict[str, str]]:
     """Validate the shared Codex/Claude metadata subset on both Skill copies."""
     errors: list[dict[str, str]] = []
     for relative in (Path("SKILL.md"), PLUGIN_SKILL / "SKILL.md"):
-        path = root / relative
-        metadata, _, parse_errors = _parse_skill(path)
+        metadata, _, parse_errors = _parse_skill(root, relative)
         errors.extend(parse_errors)
         if metadata is None:
             continue
@@ -133,22 +230,102 @@ def validate_skill_frontmatter(root: Path) -> list[dict[str, str]]:
 
 
 def _active_markdown_files(root: Path) -> list[Path]:
-    files = [root / "SKILL.md", *sorted(root.glob("README*.md"))]
-    files.extend(sorted((root / "references").rglob("*.md")))
-    packaged = root / PLUGIN_SKILL
-    files.append(packaged / "SKILL.md")
-    files.extend(sorted((packaged / "references").rglob("*.md")))
-    return [path for path in files if path.is_file()]
+    files = [Path("SKILL.md")]
+    files.extend(path.relative_to(root) for path in sorted(root.glob("README*.md")))
+    files.extend(
+        path.relative_to(root) for path in sorted((root / "references").rglob("*.md"))
+    )
+    files.append(PLUGIN_SKILL / "SKILL.md")
+    files.extend(
+        path.relative_to(root)
+        for path in sorted((root / PLUGIN_SKILL / "references").rglob("*.md"))
+    )
+    return [relative for relative in files if (root / relative).is_file()]
+
+
+def _markdown_link_targets(text: str) -> list[str]:
+    """Return inline-link payloads while respecting escapes and balanced parentheses."""
+    targets: list[str] = []
+    index = 0
+    while index < len(text) - 1:
+        start = text.find("](", index)
+        if start < 0:
+            break
+        backslashes = len(text[:start]) - len(text[:start].rstrip("\\"))
+        escaped = backslashes % 2 == 1
+        if escaped:
+            index = start + 2
+            continue
+        cursor = start + 2
+        depth = 1
+        angle = False
+        escaped_character = False
+        while cursor < len(text):
+            character = text[cursor]
+            if escaped_character:
+                escaped_character = False
+            elif character == "\\":
+                escaped_character = True
+            elif character == "<" and depth == 1:
+                angle = True
+            elif character == ">" and angle:
+                angle = False
+            elif not angle and character == "(":
+                depth += 1
+            elif not angle and character == ")":
+                depth -= 1
+                if depth == 0:
+                    targets.append(text[start + 2 : cursor])
+                    index = cursor + 1
+                    break
+            cursor += 1
+        else:
+            index = start + 2
+    return targets
+
+
+def _unescape_markdown(value: str) -> str:
+    result: list[str] = []
+    escaped = False
+    for character in value:
+        if escaped:
+            result.append(character)
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        else:
+            result.append(character)
+    if escaped:
+        result.append("\\")
+    return "".join(result)
 
 
 def _local_markdown_target(raw_target: str) -> str | None:
     target = raw_target.strip()
-    if target.startswith("<") and target.endswith(">"):
-        target = target[1:-1].strip()
-    if not target or target.startswith(("#", "http://", "https://", "mailto:", "data:")):
+    if target.startswith("<"):
+        end = target.find(">", 1)
+        if end < 0:
+            return None
+        target = target[1:end]
+    else:
+        cursor = 0
+        escaped = False
+        while cursor < len(target):
+            character = target[cursor]
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character.isspace():
+                break
+            cursor += 1
+        target = target[:cursor]
+    if not target or target.startswith("#"):
         return None
-    target = target.split(maxsplit=1)[0]
-    return target.split("#", 1)[0].split("?", 1)[0] or None
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target):
+        return None
+    target = target.split("#", 1)[0].split("?", 1)[0]
+    return unquote(_unescape_markdown(target)) or None
 
 
 def validate_markdown_references(root: Path) -> list[dict[str, str]]:
@@ -156,20 +333,20 @@ def validate_markdown_references(root: Path) -> list[dict[str, str]]:
     errors: list[dict[str, str]] = []
     resolved_root = root.resolve()
     for source in _active_markdown_files(root):
-        text, read_errors = _read_text(source)
+        text, read_errors = _read_text(root, source)
         errors.extend(read_errors)
         if text is None:
             continue
-        for raw_target in MARKDOWN_LINK.findall(text):
+        for raw_target in _markdown_link_targets(text):
             local_target = _local_markdown_target(raw_target)
             if local_target is None:
                 continue
-            destination = (source.parent / local_target).resolve(strict=False)
+            destination = (root / source.parent / local_target).resolve(strict=False)
             if not destination.is_relative_to(resolved_root) or not destination.is_file():
                 errors.append(
                     finding(
                         "markdown.missing-reference",
-                        source.relative_to(root),
+                        source,
                         f"relative Markdown target does not exist: {local_target}",
                     )
                 )
@@ -263,19 +440,22 @@ def _plugin_entry(data: Any) -> dict[str, Any] | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def _version_value(root: Path) -> str:
+def _version_value(root: Path) -> str | None:
     try:
-        return (root / "VERSION").read_text(encoding="utf-8").strip()
+        value = (root / "VERSION").read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError):
-        return ""
+        return None
+    return value if re.fullmatch(r"\d+\.\d+\.\d+", value) else None
 
 
 def validate_release_metadata(root: Path) -> list[dict[str, str]]:
     """Validate the canonical release version file."""
     errors: list[dict[str, str]] = []
-    version_text, version_errors = _read_text(root / "VERSION")
+    version_text, version_errors = _read_text(root, Path("VERSION"))
     errors.extend(version_errors)
-    version = version_text.strip() if version_text is not None else ""
+    if version_text is None:
+        return errors
+    version = version_text.strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         errors.append(
             finding("release.version", "VERSION", "VERSION must be a semantic x.y.z release")
@@ -284,7 +464,11 @@ def validate_release_metadata(root: Path) -> list[dict[str, str]]:
 
 
 def _contains_chinese(value: str) -> bool:
-    return any("\u4e00" <= character <= "\u9fff" for character in value)
+    return _chinese_character_count(value) > 0
+
+
+def _chinese_character_count(value: str) -> int:
+    return sum("\u4e00" <= character <= "\u9fff" for character in value)
 
 
 def _validate_codex_plugin_interface(
@@ -318,6 +502,52 @@ def _validate_codex_plugin_interface(
                 "plugin.interface-short-description",
                 relative,
                 "Codex shortDescription must be nonempty, Chinese-first, and at most 64 characters",
+            )
+        )
+    long_description = interface.get("longDescription")
+    if not _nonempty_string(long_description):
+        errors.append(
+            finding(
+                "plugin.interface-long-description",
+                relative,
+                "Codex longDescription must be a nonempty string",
+            )
+        )
+    if not _nonempty_string(interface.get("developerName")):
+        errors.append(
+            finding(
+                "plugin.interface-developer",
+                relative,
+                "Codex developerName must be a nonempty string",
+            )
+        )
+    if not _nonempty_string(interface.get("category")):
+        errors.append(
+            finding(
+                "plugin.interface-category",
+                relative,
+                "Codex category must be a nonempty string",
+            )
+        )
+    capabilities = interface.get("capabilities")
+    if not (
+        isinstance(capabilities, list)
+        and bool(capabilities)
+        and all(_nonempty_string(capability) for capability in capabilities)
+    ):
+        errors.append(
+            finding(
+                "plugin.interface-capabilities",
+                relative,
+                "Codex capabilities must be a nonempty array of nonempty strings",
+            )
+        )
+    if interface.get("websiteURL") != PLUGIN_URL:
+        errors.append(
+            finding(
+                "plugin.interface-website",
+                relative,
+                f"Codex websiteURL must be {PLUGIN_URL}",
             )
         )
     default_prompts = interface.get("defaultPrompt")
@@ -360,7 +590,7 @@ def validate_plugin_metadata(root: Path) -> list[dict[str, str]]:
         ),
     )
     for relative, expected_skills, expected_schema in manifests:
-        data, json_errors = _read_json(root / relative)
+        data, json_errors = _read_json(root, relative)
         errors.extend(json_errors)
         if json_errors:
             continue
@@ -375,12 +605,31 @@ def validate_plugin_metadata(root: Path) -> list[dict[str, str]]:
             continue
         if data.get("name") != "paper2ppt":
             errors.append(finding("release.identity", relative, "manifest name must be paper2ppt"))
-        if data.get("version") != version:
+        if version is not None and data.get("version") != version:
             errors.append(
                 finding("release.version-drift", relative, "manifest version must match VERSION")
             )
         if data.get("license") != "MIT":
             errors.append(finding("release.license", relative, "manifest license must be MIT"))
+        if not _nonempty_string(data.get("description")):
+            errors.append(
+                finding(
+                    "plugin.description",
+                    relative,
+                    "manifest description must be a nonempty string",
+                )
+            )
+        author = data.get("author")
+        if not (
+            isinstance(author, dict) and _nonempty_string(author.get("name"))
+        ):
+            errors.append(
+                finding(
+                    "plugin.author",
+                    relative,
+                    "manifest author.name must be a nonempty string",
+                )
+            )
         if data.get("skills") != expected_skills:
             errors.append(
                 finding(
@@ -425,20 +674,25 @@ def validate_marketplace_metadata(root: Path) -> list[dict[str, str]]:
     version = _version_value(root)
 
     codex_path = Path(".agents/plugins/marketplace.json")
-    codex_data, json_errors = _read_json(root / codex_path)
+    codex_data, json_errors = _read_json(root, codex_path)
     errors.extend(json_errors)
-    codex_entry = _plugin_entry(codex_data)
-    if codex_entry is None:
-        errors.append(
-            finding("marketplace.entry", codex_path, "expected one paper2ppt plugin entry")
-        )
-    elif codex_entry.get("source") != {
-        "source": "local",
-        "path": "./plugins/paper2ppt",
-    }:
-        errors.append(
-            finding("marketplace.source", codex_path, "Codex source must point to ./plugins/paper2ppt")
-        )
+    codex_entry = None if json_errors else _plugin_entry(codex_data)
+    if not json_errors:
+        if codex_entry is None:
+            errors.append(
+                finding("marketplace.entry", codex_path, "expected one paper2ppt plugin entry")
+            )
+        elif codex_entry.get("source") != {
+            "source": "local",
+            "path": "./plugins/paper2ppt",
+        }:
+            errors.append(
+                finding(
+                    "marketplace.source",
+                    codex_path,
+                    "Codex source must point to ./plugins/paper2ppt",
+                )
+            )
     if codex_entry is not None:
         if codex_entry.get("policy") != {
             "installation": "AVAILABLE",
@@ -461,27 +715,31 @@ def validate_marketplace_metadata(root: Path) -> list[dict[str, str]]:
             )
 
     claude_path = Path(".claude-plugin/marketplace.json")
-    claude_data, json_errors = _read_json(root / claude_path)
+    claude_data, json_errors = _read_json(root, claude_path)
     errors.extend(json_errors)
-    if isinstance(claude_data, dict) and claude_data.get("$schema") != CLAUDE_MARKETPLACE_SCHEMA:
-        errors.append(
-            finding(
-                "marketplace.schema",
-                claude_path,
-                f"Claude marketplace $schema must be {CLAUDE_MARKETPLACE_SCHEMA}",
+    if not json_errors:
+        if (
+            isinstance(claude_data, dict)
+            and claude_data.get("$schema") != CLAUDE_MARKETPLACE_SCHEMA
+        ):
+            errors.append(
+                finding(
+                    "marketplace.schema",
+                    claude_path,
+                    f"Claude marketplace $schema must be {CLAUDE_MARKETPLACE_SCHEMA}",
+                )
             )
-        )
-    claude_entry = _plugin_entry(claude_data)
-    if claude_entry is None:
+    claude_entry = None if json_errors else _plugin_entry(claude_data)
+    if not json_errors and claude_entry is None:
         errors.append(
             finding("marketplace.entry", claude_path, "expected one paper2ppt plugin entry")
         )
-    else:
+    elif claude_entry is not None:
         if claude_entry.get("source") != "./plugins/paper2ppt":
             errors.append(
                 finding("marketplace.source", claude_path, "Claude source must point to ./plugins/paper2ppt")
             )
-        if claude_entry.get("version") != version:
+        if version is not None and claude_entry.get("version") != version:
             errors.append(
                 finding("release.version-drift", claude_path, "marketplace version must match VERSION")
             )
@@ -491,7 +749,7 @@ def validate_marketplace_metadata(root: Path) -> list[dict[str, str]]:
 def validate_codex_ui_metadata(root: Path) -> list[dict[str, str]]:
     """Validate packaged openai.yaml discovery metadata without unsafe YAML loading."""
     relative = PLUGIN_SKILL / "agents/openai.yaml"
-    text, read_errors = _read_text(root / relative)
+    text, read_errors = _read_text(root, relative)
     if text is None:
         return [
             finding("codex-ui.yaml", relative, error["message"])
@@ -535,7 +793,7 @@ def validate_codex_ui_metadata(root: Path) -> list[dict[str, str]]:
     if not (
         isinstance(default_prompt, str)
         and "$paper2ppt" in default_prompt
-        and _contains_chinese(default_prompt)
+        and _chinese_character_count(default_prompt) >= 8
     ):
         errors.append(
             finding(
@@ -568,27 +826,33 @@ def validate_codex_ui_metadata(root: Path) -> list[dict[str, str]]:
 
 
 def _identity_surfaces(root: Path) -> list[Path]:
-    files: list[Path] = [root / "SKILL.md", *sorted(root.glob("README*.md"))]
-    files.extend(sorted((root / "references").rglob("*.md")))
+    files: list[Path] = [Path("SKILL.md")]
+    files.extend(path.relative_to(root) for path in sorted(root.glob("README*.md")))
+    files.extend(
+        path.relative_to(root) for path in sorted((root / "references").rglob("*.md"))
+    )
     files.extend(
         (
-            root / ".agents/plugins/marketplace.json",
-            root / ".claude-plugin/marketplace.json",
-            root / "plugins/paper2ppt/.codex-plugin/plugin.json",
-            root / "plugins/paper2ppt/.claude-plugin/plugin.json",
-            root / PLUGIN_SKILL / "SKILL.md",
-            root / PLUGIN_SKILL / "agents/openai.yaml",
+            Path(".agents/plugins/marketplace.json"),
+            Path(".claude-plugin/marketplace.json"),
+            Path("plugins/paper2ppt/.codex-plugin/plugin.json"),
+            Path("plugins/paper2ppt/.claude-plugin/plugin.json"),
+            PLUGIN_SKILL / "SKILL.md",
+            PLUGIN_SKILL / "agents/openai.yaml",
         )
     )
-    files.extend(sorted((root / PLUGIN_SKILL / "references").rglob("*.md")))
-    return [path for path in files if path.is_file()]
+    files.extend(
+        path.relative_to(root)
+        for path in sorted((root / PLUGIN_SKILL / "references").rglob("*.md"))
+    )
+    return [relative for relative in files if (root / relative).is_file()]
 
 
 def validate_active_identity(root: Path) -> list[dict[str, str]]:
     """Reject the retired product name and branded default style on active surfaces."""
     errors: list[dict[str, str]] = []
     for path in _identity_surfaces(root):
-        text, read_errors = _read_text(path)
+        text, read_errors = _read_text(root, path)
         errors.extend(read_errors)
         if text is None:
             continue
@@ -598,7 +862,7 @@ def validate_active_identity(root: Path) -> list[dict[str, str]]:
                 errors.append(
                     finding(
                         "identity.legacy",
-                        path.relative_to(root),
+                        path,
                         f"forbidden legacy branding: {match.group(0)}",
                     )
                 )
@@ -619,7 +883,7 @@ def _duplicate_values(cases: Iterable[dict[str, Any]], key: str) -> set[str]:
 def validate_trigger_cases(root: Path) -> list[dict[str, str]]:
     """Validate the deterministic discovery-boundary fixture contract."""
     relative = Path("tests/trigger_cases.json")
-    data, json_errors = _read_json(root / relative)
+    data, json_errors = _read_json(root, relative)
     errors = list(json_errors)
     if not isinstance(data, list):
         if not json_errors:
@@ -684,7 +948,13 @@ def validate_trigger_cases(root: Path) -> list[dict[str, str]]:
 
 def validate_repository(root: Path) -> list[dict[str, str]]:
     """Run every repository gate without modifying the supplied root."""
-    root = root.resolve()
+    root = root.absolute()
+    unsafe_paths = validate_controlled_paths(root)
+    if unsafe_paths:
+        return sorted(
+            unsafe_paths,
+            key=lambda item: (item["code"], item["path"], item["message"]),
+        )
     validators = (
         validate_skill_frontmatter,
         validate_markdown_references,
