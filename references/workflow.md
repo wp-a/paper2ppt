@@ -22,7 +22,7 @@ Maintain this checklist while working:
 - [ ] Classify source sufficiency.
 - [ ] Extract metadata, argument, evidence, and limits.
 - [ ] Complete the claim-to-source ledger.
-- [ ] Select a paper-type arc and slide budget.
+- [ ] Select a paper-type arc or follow the supplied structure or repair scope.
 - [ ] Select only evidence-bearing figures and record provenance.
 - [ ] Build the editable PPTX and speaker notes.
 - [ ] Run content, structural, and available visual QA.
@@ -85,7 +85,7 @@ Reject or narrow any claim without adequate support. Keep the ledger internal un
 
 ## 4. Plan the evidence arc
 
-1. Classify the paper using `paper-types.md` before selecting an arc.
+1. Classify the paper. Read [the paper-type routes](paper-types.md) when the user has not fixed the narrative or slide plan and the task is not a narrow repair; otherwise follow the supplied structure or repair scope.
 2. State the audience's final takeaway in one sentence.
 3. Allocate the slide budget across problem, gap, approach, evidence, validation, limitations, and implications.
 4. Default to 12-16 slides for 15-20 minutes, but adapt to requested duration and complexity.
@@ -180,4 +180,4 @@ Write `qa_report.md` with:
 - unsupported candidates removed or narrowed;
 - remaining limitations and unperformed checks.
 
-Deliver only `presentation_zh.pptx` and `qa_report.md` by default. Add `asset_manifest.md` and `assets/` only when assets were extracted. Do not add PDF, XLSX, outline, script, or source-map outputs unless the user explicitly asks.
+Deliver `presentation_zh.pptx` and `qa_report.md` by default. When the user explicitly requests another language, use `presentation_<language-code>.pptx`. Add `asset_manifest.md` and `assets/` only when assets were extracted. Do not add PDF, XLSX, outline, script, or source-map outputs unless requested.
