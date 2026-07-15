@@ -6,11 +6,11 @@ description: >-
 
 # Paper2PPT
 
-Turn research evidence into a concise presentation. Distinguish published evidence, author interpretation, and your inference.
+Turn evidence into a concise presentation. Distinguish evidence, author interpretation, and inference.
 
 ## Non-negotiable output
 
-- Create a real, editable `.pptx`; never stop at an outline when authoring tooling exists.
+- Create an editable `.pptx`; never stop at an outline when authoring tooling exists.
 - Default to Simplified Chinese and 12-16 slides for a 15-20 minute report. Adapt language, length, depth, and format to the user's request.
 - Include speaker notes and a source label on every result slide.
 - Do not fabricate claims, values, mechanisms, methods, figures, or citations.
@@ -35,15 +35,17 @@ Classify source sufficiency as `full-paper`, `partial-paper`, or `notes-only` an
 - Treat an abstract, selected sections, or abstract plus legends as `partial-paper`.
 - Treat user summaries or reading notes without the underlying article as `notes-only`.
 
-Never imply unsupported full-paper knowledge. Do not reconstruct experimental design, values, or mechanisms unless the source supports them. Label every inference or reconstructed explanatory diagram explicitly.
+Never imply unsupported full-paper knowledge. Do not reconstruct experimental design, values, or mechanisms unless supported. Create a reconstructed explanatory diagram only when every component and relationship is source-supported; otherwise omit it. Label permitted reconstructions and distinguish them from an original paper figure.
 
 ## Core workflow
 
-1. Read [the evidence-first workflow](references/workflow.md) for extraction, planning, figures, assets, building, and revision.
+1. Read [the evidence-first workflow](references/workflow.md) when generating from source, extracting figures, or doing substantive build or revision.
 2. Extract the research question, gap, design, main claims, evidence, validation, limitations, and implications permitted by source sufficiency.
 3. Build and use a claim-to-source map before drafting slides.
-4. Classify the paper, read [the paper-type routes](references/paper-types.md), and select an evidence arc rather than copying section order.
+4. Classify the paper. Read [the paper-type routes](references/paper-types.md) when the user has not fixed the narrative or slide plan; skip it for a user-supplied structure or narrow repair.
 5. Plan one main claim per slide, build the deck, add notes and attribution, then revise through the quality gates.
+
+For a narrow existing-deck audit or repair, load only guidance relevant to the requested change.
 
 ## Evidence and attribution
 

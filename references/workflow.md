@@ -105,7 +105,7 @@ Select figures only after claims are mapped.
 - Preserve panel labels, axes, units, legends, scales, colorbars, statistics, and qualifiers needed to interpret the evidence.
 - Do not redraw a chart unless every value is explicitly available and editability materially helps; verify all transcribed values.
 - Never replace missing experimental data with generated imagery.
-- Label explanatory reconstructions as reconstructions and never present them as a paper figure.
+- Create a reconstructed explanatory diagram only when every component and relationship is source-supported; otherwise omit it. Label permitted reconstructions and distinguish them from an original paper figure.
 - Keep microscopy scale bars and image conditions visible.
 - Split dense figures across slides when different panels support distinct claims.
 

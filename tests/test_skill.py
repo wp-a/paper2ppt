@@ -51,3 +51,23 @@ def test_active_skill_surfaces_do_not_use_legacy_identity() -> None:
     text = SKILL.read_text(encoding="utf-8").lower()
     assert "nature-paper2ppt" not in text
     assert "nature-style" not in text
+
+
+def test_skill_loads_references_only_when_the_task_needs_them() -> None:
+    text = SKILL.read_text(encoding="utf-8")
+    assert re.search(r"Read .*workflow.* when ", text, re.IGNORECASE)
+    assert re.search(r"Read .*paper-type.* when ", text, re.IGNORECASE)
+    assert "narrow existing-deck audit or repair" in text
+    assert "load only" in text
+
+
+def test_reconstructed_diagrams_require_fully_supported_structure() -> None:
+    for path in (SKILL, ROOT / "references" / "workflow.md"):
+        text = path.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "every component and relationship",
+            "source-supported",
+            "otherwise omit",
+            "original paper figure",
+        ):
+            assert phrase in text
