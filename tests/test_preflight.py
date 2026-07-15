@@ -292,6 +292,71 @@ def test_native_authoring_does_not_override_missing_source_or_output(
     assert payload["output"]["writable"] is False
 
 
+def test_confirmed_native_pdf_and_authoring_override_only_their_dependencies(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "paper.pdf"
+    source.write_bytes(b"%PDF-1.7\n")
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight(
+        str(source),
+        output,
+        "--native-authoring",
+        "--native-pdf",
+        no_site_packages=True,
+    )
+
+    assert result.returncode == 0
+    payload = result_json(result)
+    assert payload["capabilities"]["python_pptx"] is False
+    assert payload["capabilities"]["pymupdf"] is False
+    assert any("native authoring" in warning.lower() for warning in payload["warnings"])
+    assert any("native pdf" in warning.lower() for warning in payload["warnings"])
+    assert payload["errors"] == []
+
+
+def test_native_pdf_does_not_override_source_output_or_authoring(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "output"
+    output.mkdir()
+    missing_source = run_preflight(
+        str(tmp_path / "missing.pdf"),
+        output,
+        "--native-authoring",
+        "--native-pdf",
+        no_site_packages=True,
+    )
+
+    source = tmp_path / "paper.pdf"
+    source.write_bytes(b"%PDF-1.7\n")
+    missing_output = run_preflight(
+        str(source),
+        tmp_path / "missing-output",
+        "--native-authoring",
+        "--native-pdf",
+        no_site_packages=True,
+    )
+    missing_authoring = run_preflight(
+        str(source),
+        output,
+        "--native-pdf",
+        no_site_packages=True,
+    )
+
+    assert missing_source.returncode == 1
+    assert result_json(missing_source)["source"]["available"] is False
+    assert missing_output.returncode == 1
+    assert result_json(missing_output)["output"]["writable"] is False
+    assert missing_authoring.returncode == 1
+    assert any(
+        "python-pptx" in error
+        for error in result_json(missing_authoring)["errors"]
+    )
+
+
 def write_fake_distribution(
     site: Path,
     *,
@@ -512,6 +577,27 @@ def test_doi_url_drops_query_and_fragment(tmp_path: Path) -> None:
     assert payload["source"]["value"] == "10.1000/example"
     assert secret not in result.stdout
     assert "signed-fragment" not in result.stdout
+    assert any("redact" in warning.lower() for warning in payload["warnings"])
+
+
+def test_generic_url_preserves_plos_source_identity_query(tmp_path: Path) -> None:
+    output = tmp_path / "output"
+    output.mkdir()
+    url = (
+        "https://journals.plos.org/plosone/article/file"
+        "?id=10.1371/journal.pone.0276250&type=printable"
+    )
+
+    result = run_preflight(url, output)
+
+    assert result.returncode == 0
+    payload = result_json(result)
+    assert payload["source"] == {
+        "kind": "url",
+        "value": url,
+        "available": None,
+    }
+    assert not any("redact" in warning.lower() for warning in payload["warnings"])
 
 
 def test_url_redacts_userinfo_query_and_fragment_from_json_and_human_output(
@@ -521,7 +607,7 @@ def test_url_redacts_userinfo_query_and_fragment_from_json_and_human_output(
     output.mkdir()
     input_value = (
         "https://alice:super-secret@example.org/paper.pdf"
-        "?X-Amz-Signature=signed-secret#private-fragment"
+        "?id=paper&X-Amz-Signature=signed-secret#private-fragment"
     )
 
     json_result = run_preflight(input_value, output)
@@ -540,9 +626,9 @@ def test_url_redacts_userinfo_query_and_fragment_from_json_and_human_output(
     )
 
     assert json_result.returncode == human_result.returncode == 0
-    assert result_json(json_result)["source"]["value"] == (
-        "https://example.org/paper.pdf"
-    )
+    payload = result_json(json_result)
+    assert payload["source"]["value"] == "https://example.org/paper.pdf?id=paper"
+    assert any("redact" in warning.lower() for warning in payload["warnings"])
     for secret in (
         "alice",
         "super-secret",
@@ -552,6 +638,19 @@ def test_url_redacts_userinfo_query_and_fragment_from_json_and_human_output(
     ):
         assert secret not in json_result.stdout
         assert secret not in human_result.stdout
+
+
+def test_url_with_malformed_port_is_rejected(tmp_path: Path) -> None:
+    output = tmp_path / "output"
+    output.mkdir()
+
+    result = run_preflight("https://example.org:not-a-port/paper?id=1", output)
+
+    assert result.returncode == 1
+    payload = result_json(result)
+    assert payload["ok"] is False
+    assert payload["source"]["kind"] == "url"
+    assert any("port" in error.lower() for error in payload["errors"])
 
 
 def test_invalid_cli_usage_returns_argparse_exit_two() -> None:
@@ -603,5 +702,8 @@ def test_skill_documents_the_deterministic_preflight_command() -> None:
     assert "--json" in routing
     assert "--native-authoring" in skill
     assert "--native-authoring" in routing
+    assert "--native-pdf" in skill
+    assert "--native-pdf" in routing
+    assert "page-grounded" in routing
     assert "source and output" in routing.lower()
     assert "does not fetch" in routing.lower()

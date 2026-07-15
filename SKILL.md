@@ -15,7 +15,7 @@ description: >-
 
 ## Preflight
 
-Before analysis, run `python scripts/preflight.py INPUT --output PATH --json` here. Add `--create-output` only deliberately. If only `python-pptx` is missing, use `--native-authoring` after confirming native editable-PPTX, notes, and QA support; it never overrides source or output failures. Then verify audience, duration, language, template, and source sufficiency.
+Run `python scripts/preflight.py INPUT --output PATH --json` here before analysis. Add `--create-output` deliberately. When only `python-pptx` or local-PDF PyMuPDF is missing, use `--native-authoring` or `--native-pdf` respectively after confirming editable-PPTX+notes+QA or page-grounded extraction; neither overrides source or output failures. Verify audience, duration, language, template, and source sufficiency.
 
 ## Source sufficiency
 

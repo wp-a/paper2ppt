@@ -13,7 +13,14 @@ import re
 import shutil
 import sys
 from typing import Any
-from urllib.parse import SplitResult, unquote, urlsplit, urlunsplit
+from urllib.parse import (
+    SplitResult,
+    parse_qsl,
+    unquote,
+    urlencode,
+    urlsplit,
+    urlunsplit,
+)
 
 
 LOCAL_KINDS = {
@@ -34,6 +41,31 @@ PMID_PREFIX = re.compile(r"^pmid:\s*(\d{1,9})$", re.IGNORECASE)
 PMCID = re.compile(r"^(PMC\d+)$", re.IGNORECASE)
 PMCID_PREFIX = re.compile(r"^pmcid:\s*(PMC\d+)$", re.IGNORECASE)
 HTTP_PREFIX = re.compile(r"^https?://", re.IGNORECASE)
+SENSITIVE_QUERY_KEYS = {
+    "access-token",
+    "api-key",
+    "auth",
+    "authorization",
+    "client-secret",
+    "credential",
+    "credentials",
+    "id-token",
+    "key",
+    "password",
+    "passwd",
+    "refresh-token",
+    "secret",
+    "sig",
+    "signature",
+    "token",
+    "x-amz-credential",
+    "x-amz-security-token",
+    "x-amz-signature",
+}
+URL_REDACTION_WARNING = (
+    "URL credentials, sensitive query values, or fragment were redacted from "
+    "the reported source."
+)
 
 
 def _version_at_least(version: str, minimum: str) -> bool:
@@ -82,30 +114,40 @@ def detect_capabilities() -> dict[str, bool | None]:
 
 
 def _remote_result(
-    kind: str, value: str
+    kind: str, value: str, extra_warnings: list[str] | None = None
 ) -> tuple[dict[str, Any], list[str], list[str]]:
+    warnings = list(extra_warnings or [])
+    warnings.append(
+        "Remote input was recognized but not fetched; resolve its availability "
+        "with the active agent before analysis."
+    )
     return (
         {"kind": kind, "value": value, "available": None},
-        [
-            "Remote input was recognized but not fetched; resolve its availability "
-            "with the active agent before analysis."
-        ],
+        warnings,
         [],
     )
 
 
-def _safe_url(parts: SplitResult) -> str:
+def _safe_query(query: str) -> tuple[str, bool]:
+    retained: list[tuple[str, str]] = []
+    redacted = False
+    for key, value in parse_qsl(query, keep_blank_values=True):
+        normalized_key = key.strip().lower().replace("_", "-")
+        if normalized_key in SENSITIVE_QUERY_KEYS:
+            redacted = True
+        else:
+            retained.append((key, value))
+    return urlencode(retained, doseq=True, safe="/"), redacted
+
+
+def _safe_url(parts: SplitResult, port: int | None, query: str) -> str:
     host = parts.hostname
     if host is None:
         return f"{parts.scheme.lower()}://[invalid-host]"
     if ":" in host:
         host = f"[{host}]"
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
     netloc = f"{host}:{port}" if port is not None else host
-    return urlunsplit((parts.scheme.lower(), netloc, parts.path, "", ""))
+    return urlunsplit((parts.scheme.lower(), netloc, parts.path, query, ""))
 
 
 def _http_source(token: str) -> tuple[dict[str, Any], list[str], list[str]]:
@@ -121,11 +163,27 @@ def _http_source(token: str) -> tuple[dict[str, Any], list[str], list[str]]:
         }
         return source, [], ["HTTP(S) input is not a valid URL."]
 
+    try:
+        port = parts.port
+    except ValueError:
+        source = {
+            "kind": "url",
+            "value": f"{parts.scheme.lower()}://[invalid-port]",
+            "available": None,
+        }
+        return source, [], ["HTTP(S) URL has an invalid port."]
+
+    safe_query, query_redacted = _safe_query(parts.query)
+    redacted = bool(
+        parts.username or parts.password or parts.fragment or query_redacted
+    )
+    extra_warnings = [URL_REDACTION_WARNING] if redacted else []
+
     decoded_path = unquote(parts.path).lstrip("/")
     if host in {"doi.org", "dx.doi.org"}:
         match = DOI.fullmatch(decoded_path)
         if match:
-            return _remote_result("doi", match.group(1))
+            return _remote_result("doi", match.group(1), extra_warnings)
 
     if host in {"arxiv.org", "www.arxiv.org"}:
         match = re.fullmatch(
@@ -134,7 +192,7 @@ def _http_source(token: str) -> tuple[dict[str, Any], list[str], list[str]]:
             re.IGNORECASE,
         )
         if match:
-            return _remote_result("arxiv", match.group(1))
+            return _remote_result("arxiv", match.group(1), extra_warnings)
 
     if not host:
         source = {
@@ -143,7 +201,11 @@ def _http_source(token: str) -> tuple[dict[str, Any], list[str], list[str]]:
             "available": None,
         }
         return source, [], ["HTTP(S) input is not a valid URL."]
-    return _remote_result("url", _safe_url(parts))
+    return _remote_result(
+        "url",
+        _safe_url(parts, port, safe_query),
+        extra_warnings,
+    )
 
 
 def _explicit_remote(
@@ -264,6 +326,7 @@ def preflight(
     *,
     create_output: bool = False,
     native_authoring: bool = False,
+    native_pdf: bool = False,
 ) -> dict[str, Any]:
     source, warnings, errors = classify_source(input_value)
     capabilities = detect_capabilities()
@@ -277,7 +340,19 @@ def preflight(
         errors.append(
             "Editable PPTX authoring is unavailable; install python-pptx 1.0.2 or newer."
         )
-    if source["kind"] == "pdf" and source["available"] and not capabilities["pymupdf"]:
+    local_pdf = source["kind"] == "pdf" and source["available"] is True
+    if native_pdf:
+        if local_pdf:
+            warnings.append(
+                "Native PDF extraction was explicitly confirmed by the active agent; "
+                "the capability must preserve page-grounded text and figures."
+            )
+        else:
+            warnings.append(
+                "Native PDF confirmation was ignored because the input is not an "
+                "available local PDF."
+            )
+    if local_pdf and not capabilities["pymupdf"] and not native_pdf:
         errors.append("PDF extraction is unavailable; install PyMuPDF 1.24 or newer.")
     if capabilities["renderer"] is None:
         warnings.append(
@@ -344,6 +419,14 @@ def main(argv: list[str] | None = None) -> int:
             "when python-pptx is unavailable."
         ),
     )
+    parser.add_argument(
+        "--native-pdf",
+        action="store_true",
+        help=(
+            "Declare confirmed page-grounded native PDF extraction when PyMuPDF "
+            "is unavailable for a local PDF."
+        ),
+    )
     args = parser.parse_args(argv)
 
     result = preflight(
@@ -351,6 +434,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output,
         create_output=args.create_output,
         native_authoring=args.native_authoring,
+        native_pdf=args.native_pdf,
     )
     if args.as_json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
