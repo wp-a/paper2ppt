@@ -7,6 +7,8 @@ Run three distinct layers: `content QA`, `structural QA`, and `visual QA`. Recor
 - Verify every substantive slide claim against the claim-to-source map.
 - Confirm source sufficiency supports the level of interpretation; narrow or remove materially unsupported claims.
 - Recheck numbers, units, denominators, cohort sizes, dataset splits, baselines, statistics, confidence intervals, and qualifiers against the source.
+- Confirm the correct figure, panel, and crop selection; preserve labels, axes, units, scales, legends, colorbars, and statistical marks.
+- Verify figure-to-claim correspondence and ensure cropping makes no misleading exclusion of context, comparisons, controls, or qualifiers.
 - Distinguish association from causation and observation from interpretation. Preserve the paper's uncertainty and causal language.
 - Label every inference, synthesis, and permitted reconstruction. Confirm every reconstructed component and relationship is source-supported.
 - Verify each result slide has a source label and notes explaining the evidence, interpretation, limitations, and transition.
@@ -48,9 +50,9 @@ Do not claim `visual QA` passed when no renderer exists. Mark it unavailable, na
 
 ## Completion states
 
-- **Pass:** content QA, structural QA, and visual QA all pass.
-- **Structurally verified:** content QA and structural QA pass, visual QA is unavailable, and the limitation is explicitly disclosed.
-- **Blocked:** editable PPTX authoring or reopening fails, or the requested argument remains materially unsupported by available evidence.
+- **`pass`:** content QA, structural QA, and visual QA all pass.
+- **`structurally-verified-with-disclosure`:** content QA and structural QA pass, visual QA is unavailable, and the limitation is explicitly disclosed.
+- **`blocked`:** editable PPTX authoring or reopening fails, or the requested argument remains materially unsupported by available evidence.
 
 Never label a blocked deck complete. Never downgrade a content failure to a visual limitation.
 
@@ -80,5 +82,5 @@ Use this schema and keep evidence concise:
 - Slide / gate / impact / next action: ...
 
 ## Completion state
-- Pass | Structurally verified | Blocked
+- Status: pass | structurally-verified-with-disclosure | blocked
 ```

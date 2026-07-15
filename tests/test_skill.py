@@ -6,6 +6,7 @@ from tests.helpers import load_skill
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "SKILL.md"
 WORKFLOW = ROOT / "references" / "workflow.md"
+QUALITY_GATES = ROOT / "references" / "quality-gates.md"
 EVALUATION = ROOT / "docs" / "evaluation.md"
 ACTIVE_SKILL_SURFACES = (SKILL, *sorted((ROOT / "references").glob("*.md")))
 BASELINE_RUN_IDS = (
@@ -100,6 +101,22 @@ def test_conditional_references_cover_design_routing_and_qa() -> None:
         skill,
         re.IGNORECASE,
     )
+
+
+def test_quality_gates_protect_figure_integrity_and_completion_states() -> None:
+    text = QUALITY_GATES.read_text(encoding="utf-8")
+    for phrase in (
+        "correct figure, panel, and crop selection",
+        "labels, axes, units, scales, legends, colorbars, and statistical marks",
+        "figure-to-claim correspondence",
+        "misleading exclusion",
+    ):
+        assert phrase in text
+
+    completion_states, schema = text.split("## Minimal `qa_report.md`", maxsplit=1)
+    identifiers = ("`pass`", "`structurally-verified-with-disclosure`", "`blocked`")
+    assert all(identifier in completion_states for identifier in identifiers)
+    assert "pass | structurally-verified-with-disclosure | blocked" in schema
 
 
 def test_reconstructed_diagrams_require_fully_supported_structure() -> None:
