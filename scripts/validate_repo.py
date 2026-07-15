@@ -668,7 +668,7 @@ def validate_plugin_metadata(root: Path) -> list[dict[str, str]]:
         ),
         (
             Path("plugins/paper2ppt/.claude-plugin/plugin.json"),
-            ["./skills/paper2ppt"],
+            None,
             CLAUDE_PLUGIN_SCHEMA,
         ),
     )
@@ -713,7 +713,15 @@ def validate_plugin_metadata(root: Path) -> list[dict[str, str]]:
                     "manifest author.name must be a nonempty string",
                 )
             )
-        if data.get("skills") != expected_skills:
+        if expected_skills is None and "skills" in data:
+            errors.append(
+                finding(
+                    "plugin.skills",
+                    relative,
+                    "Claude manifest must use default skills/ discovery and omit skills",
+                )
+            )
+        elif expected_skills is not None and data.get("skills") != expected_skills:
             errors.append(
                 finding(
                     "plugin.skills",

@@ -15,8 +15,5 @@
     "presentation",
     "pptx",
     "journal-club"
-  ],
-  "skills": [
-    "./skills/paper2ppt"
   ]
 }

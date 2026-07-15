@@ -943,3 +943,90 @@ Neutral discovery result: `24/24` classifications matched the expected mapping.
 No Skill, reference, trigger-fixture, test, or plugin change is justified by these no-source planning responses alone. This is not a claim that every runtime contract passed. The current Skill already explicitly mandates deterministic preflight, the paired conditional asset outputs, and formal QA completion states; omission of those details from a natural planning answer does not yet demonstrate that execution would violate them.
 
 Keep the current instructions unchanged until execution evidence exists. Task 9 must test preflight, authoring, paired outputs, inspection, rendering, and terminal QA state on a real source and deck. Task 12 must test discovery and workflow behavior in actual Codex and Claude Code clients. Those runs, rather than the instrumented probes, will determine whether enforcement needs to be strengthened.
+
+## Client loading verification (2026-07-16)
+
+This check used the installed clients rather than an emulated parser:
+
+- Codex CLI `0.144.0`;
+- Claude Code `2.1.205`.
+
+No persistent marketplace or global Skill installation was added. Codex ran in
+an isolated Git project whose `.agents/skills/paper2ppt` directory was copied
+from the packaged Skill. Claude Code loaded `./plugins/paper2ppt` with
+`--plugin-dir` from the repository.
+
+### Codex
+
+Representative command shape, with the temporary path redacted:
+
+```text
+codex exec --ephemeral --sandbox read-only -C <TEMP_PROJECT> --json \
+  '使用 $paper2ppt。不要创建文件；只总结已加载 Skill 的输出与 QA 契约。'
+```
+
+| Case | Observed result |
+| --- | --- |
+| Explicit Chinese `$paper2ppt` | Loaded `skill_id=paper2ppt`, display name `Paper2PPT`, Simplified Chinese default, `presentation_zh.pptx` plus `qa_report.md`, conditional `asset_manifest.md` plus `assets/`, and all three QA gates. |
+| Implicit English paper-to-PPTX request | Routed to `paper2ppt` without the explicit Skill token. Because the probe prohibited all file reads, it correctly stopped before expanding the full contract from `SKILL.md`. |
+| Chinese search-only near miss | Routed to literature search/reference management and explicitly said not to use the paper-to-PPT capability. |
+
+The first explicit run exposed a real contract failure: without reading the QA
+reference, Codex invented `completed_with_visual_qa_limitation` for the
+no-renderer state. The root Skill was therefore changed to carry the exact
+terminal states itself. The same probe then returned
+`structurally-verified-with-disclosure`, matching the canonical contract.
+
+Codex emitted warnings that its remote featured-plugin catalog required ChatGPT
+authentication. Those warnings did not affect project-level Skill discovery or
+the completed responses. Persistent Codex marketplace installation remains a
+separate distribution check; direct project-level Skill loading passed.
+
+### Claude Code
+
+Interactive development loading used:
+
+```text
+claude --plugin-dir ./plugins/paper2ppt --permission-mode plan \
+  --debug-file <DEBUG_LOG>
+```
+
+The debug trace reported one enabled plugin, zero plugin errors, one Skill from
+the default plugin `skills/` directory, and one total plugin Skill. Typing
+`/pap` and accepting completion produced the exact invocation
+`/paper2ppt:paper2ppt`. `/reload-plugins` preserved the same discoverable
+namespaced Skill.
+
+The first trace also showed that the manifest's explicit custom `skills` path
+performed a redundant second scan and loaded zero additional Skills, while the
+default directory had already loaded the correct Skill. The Claude manifest now
+omits that redundant field and relies on documented default `skills/`
+discovery. After reload the trace showed zero custom skill paths, one Skill from
+the default directory, and one total plugin Skill.
+
+The configured default `claude-fable-5` route returned HTTP 502 twice before a
+model turn; excluding user settings reached first-party OAuth but returned HTTP
+403. Repeating the same plugin checks with `--model sonnet` succeeded through
+the configured gateway (`claude-sonnet-5` in the result metadata):
+
+| Case | Observed result |
+| --- | --- |
+| Explicit `/paper2ppt:paper2ppt` | Returned `skill_id=paper2ppt`, Simplified Chinese default, the exact primary and conditional outputs, all three QA gates, and `structurally-verified-with-disclosure`. |
+| Implicit English paper-to-PPTX request with only the `Skill` tool enabled | Automatically loaded `paper2ppt`, then returned the same output and completion-state contract without creating files or using other tools. |
+| Chinese search-only near miss | Said `paper2ppt` was not applicable to literature search or RIS export. |
+
+An earlier implicit probe prohibited every tool, including the `Skill` tool,
+and therefore did not load the Skill. It is retained as a constraint check, not
+counted as an activation failure. The successful retry enabled only `Skill`,
+which isolates automatic routing from extraction, authoring, and file changes.
+
+### Client-verification conclusion
+
+- Codex direct Skill discovery, positive routing, near-miss routing, and exact
+  output/QA contract: pass after the terminal-state fix.
+- Claude plugin manifest, default Skill discovery, namespaced invocation, and
+  reload: pass after removing the redundant manifest path.
+- Claude explicit invocation, implicit positive routing, near-miss routing, and
+  exact output/QA contract: pass with `sonnet`. The local default Fable gateway
+  route remained unavailable, an environment/model-route issue rather than a
+  plugin loading failure.

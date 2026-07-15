@@ -48,7 +48,7 @@ def test_plugin_manifests_match_release_identity() -> None:
     assert codex_manifest["repository"] == "https://github.com/wp-a/paper2ppt"
     assert claude_manifest["repository"] == "https://github.com/wp-a/paper2ppt"
     assert codex_manifest["skills"] == "./skills/"
-    assert claude_manifest["skills"] == ["./skills/paper2ppt"]
+    assert "skills" not in claude_manifest
     assert claude_manifest["$schema"] == (
         "https://anthropic.com/claude-code/plugin.schema.json"
     )

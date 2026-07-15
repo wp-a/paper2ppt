@@ -60,6 +60,16 @@ def test_skill_contains_required_evidence_and_completion_gates() -> None:
         assert phrase in text
 
 
+def test_root_skill_exposes_exact_completion_states_without_loading_references() -> None:
+    text = SKILL.read_text(encoding="utf-8")
+    quality_section = text.split("## Quality gates", maxsplit=1)[1].split(
+        "## Output contract", maxsplit=1
+    )[0]
+
+    for state in ("`pass`", "`structurally-verified-with-disclosure`", "`blocked`"):
+        assert state in quality_section
+
+
 def test_active_skill_surfaces_do_not_use_legacy_identity() -> None:
     for path in ACTIVE_SKILL_SURFACES:
         text = path.read_text(encoding="utf-8").lower()
