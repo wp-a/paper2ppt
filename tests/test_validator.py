@@ -749,6 +749,27 @@ def test_nature_visual_branding_contexts_remain_rejected(
     assert "identity.legacy" in codes(validator.validate_repository(valid_repo))
 
 
+@pytest.mark.parametrize(
+    "text",
+    (
+        "Use Nature-style citations and slide design by default.",
+        "Nature–style references should define the deck layout.",
+        "Use Nature—style bibliography with a reusable presentation template.",
+        "By default, use Nature-style references for this deck.",
+        "使用 Nature 风格引用和幻灯片排版。",
+        "Nature 风格参考文献与演示版式保持一致。",
+        "默认采用 Nature 风格参考文献和汇报模板。",
+        "使用 Nature 风格引用；幻灯片主题也按此设计。",
+    ),
+)
+def test_mixed_citation_and_visual_branding_clauses_are_rejected(
+    valid_repo: Path, validator, text: str
+) -> None:
+    (valid_repo / "README.md").write_text(text, encoding="utf-8")
+
+    assert "identity.legacy" in codes(validator.validate_repository(valid_repo))
+
+
 def test_historical_plans_and_generated_artifacts_are_excluded_from_legacy_scan(
     valid_repo: Path, validator
 ) -> None:

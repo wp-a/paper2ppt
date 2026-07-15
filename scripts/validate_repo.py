@@ -35,6 +35,11 @@ ALLOWED_NATURE_STYLE_CONTEXT = re.compile(
     r"(?:的)?(?:引用|参考文献|参考书目|引文))",
     re.IGNORECASE,
 )
+VISUAL_OR_DEFAULT_BRANDING = re.compile(
+    r"\b(?:slides?|decks?|presentations?|design|layout|narrative|themes?|"
+    r"templates?|default)\b|幻灯片|演示|设计|排版|版式|叙事|主题|模板|默认",
+    re.IGNORECASE,
+)
 CONTROLLED_FILES = (
     Path("VERSION"),
     Path("SKILL.md"),
@@ -924,7 +929,19 @@ def _legacy_branding_match(text: str) -> str | None:
     for style in NATURE_STYLE_PATTERN.finditer(text):
         following_context = text[style.end() :]
         if ALLOWED_NATURE_STYLE_CONTEXT.match(following_context):
-            continue
+            sentence_start = max(
+                text.rfind(separator, 0, style.start())
+                for separator in ("\n", ".", "!", "?", "。", "！", "？")
+            )
+            sentence_ends = [
+                position
+                for separator in ("\n", ".", "!", "?", "。", "！", "？")
+                if (position := text.find(separator, style.end())) >= 0
+            ]
+            sentence_end = min(sentence_ends) if sentence_ends else len(text)
+            sentence = text[sentence_start + 1 : sentence_end]
+            if not VISUAL_OR_DEFAULT_BRANDING.search(sentence):
+                continue
         return style.group(0)
     return None
 
