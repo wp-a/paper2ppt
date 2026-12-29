@@ -63,6 +63,8 @@ def test_readmes_cover_installation_inputs_outputs_workflow_and_limits() -> None
         "arXiv",
         "presentation_zh.pptx",
         "qa_report.md",
+        "evidence_map.json",
+        "run_config.yaml",
         "asset_manifest.md",
         "assets/",
         "content QA",
@@ -87,6 +89,17 @@ def test_readmes_cover_installation_inputs_outputs_workflow_and_limits() -> None
             )
         assert "~/.agents/skills/paper2ppt" in text
         assert "~/.claude/skills/paper2ppt" in text
+
+
+def test_readmes_document_the_default_page_cap_and_evidence_outputs() -> None:
+    zh = _read(READMES[0])
+    en = _read(READMES[1])
+
+    assert "12 页上限" in zh
+    assert "12-slide cap" in en
+    for text in (zh, en):
+        assert "evidence_map.json" in text
+        assert "run_config.yaml" in text
 
 
 def test_readmes_make_a_factual_three_way_comparison() -> None:

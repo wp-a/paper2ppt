@@ -10,7 +10,15 @@ import sys
 
 
 PLUGIN_SKILL = Path("plugins/paper2ppt/skills/paper2ppt")
-RUNTIME_HELPERS = ("preflight.py", "inspect_pptx.py")
+RUNTIME_HELPERS = (
+    "preflight.py",
+    "extract_source.py",
+    "narrative_audit.py",
+    "evidence_audit.py",
+    "inspect_pptx.py",
+    "run_app.py",
+    "compare_runs.py",
+)
 
 
 class SyncSafetyError(RuntimeError):
@@ -94,6 +102,13 @@ def _desired_files(root: Path) -> dict[Path, tuple[Path, Path]]:
         _validate_path(source, scripts, root, "canonical")
         if source.is_file():
             desired[target / "scripts" / name] = (source, scripts)
+
+    application = scripts / "paper2ppt_app"
+    _validate_directory_chain(application, scripts, root, "canonical")
+    if application.is_dir():
+        for source in sorted(application.glob("*.py")):
+            _validate_path(source, scripts, root, "canonical")
+            desired[target / "scripts" / "paper2ppt_app" / source.name] = (source, scripts)
 
     return desired
 

@@ -45,3 +45,6 @@ jobs:
 
       - name: Run tests
         run: pytest -q
+
+      - name: Run portable application tests without network
+        run: python -m unittest discover -s tests -p test_application_unittest.py -v

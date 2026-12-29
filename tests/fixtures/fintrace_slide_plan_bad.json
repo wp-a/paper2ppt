@@ -1,0 +1,25 @@
+{
+  "slides": [
+    {
+      "title": "总体表现",
+      "kind": "result",
+      "claim": "多跳任务最难",
+      "evidence_shown": "任务类型分布图",
+      "source": "Figure 1",
+      "limit": "只展示了任务数量",
+      "speaker_notes": "这里没有与证据和限制对应的讲稿。",
+      "chart_type": "distribution",
+      "numbers": [{"value": 34}]
+    },
+    {
+      "title": "模型排名",
+      "kind": "benchmark",
+      "claim": "Claude 4.6 排名第一，展示 Top 6",
+      "evidence_shown": "前 6 个模型的横向条形图",
+      "source": "Table 3",
+      "limit": "其余模型未展示",
+      "chart_type": "ranking",
+      "numbers": [{"value": 0.728}]
+    }
+  ]
+}

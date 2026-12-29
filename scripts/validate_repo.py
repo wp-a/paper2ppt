@@ -15,7 +15,15 @@ import yaml
 
 
 PLUGIN_SKILL = Path("plugins/paper2ppt/skills/paper2ppt")
-RUNTIME_HELPERS = ("preflight.py", "inspect_pptx.py")
+RUNTIME_HELPERS = (
+    "preflight.py",
+    "extract_source.py",
+    "narrative_audit.py",
+    "evidence_audit.py",
+    "inspect_pptx.py",
+    "run_app.py",
+    "compare_runs.py",
+)
 PLUGIN_URL = "https://github.com/wp-a/paper2ppt"
 CLAUDE_PLUGIN_SCHEMA = "https://anthropic.com/claude-code/plugin.schema.json"
 CLAUDE_MARKETPLACE_SCHEMA = (
@@ -59,6 +67,8 @@ CONTROLLED_FILES = (
     PLUGIN_SKILL / "SKILL.md",
     PLUGIN_SKILL / "agents/openai.yaml",
     Path("scripts/preflight.py"),
+    Path("scripts/extract_source.py"),
+    Path("scripts/evidence_audit.py"),
     Path("scripts/inspect_pptx.py"),
     Path("tests/trigger_cases.json"),
 )
@@ -492,6 +502,9 @@ def validate_plugin_mirror(root: Path) -> list[dict[str, str]]:
         )
 
     expected_scripts = {Path(name) for name in RUNTIME_HELPERS}
+    application = root / "scripts" / "paper2ppt_app"
+    if application.is_dir():
+        expected_scripts.update(Path("paper2ppt_app") / path.name for path in application.glob("*.py"))
     packaged_scripts = _file_set(root / PLUGIN_SKILL / "scripts")
     if packaged_scripts != expected_scripts:
         errors.append(
@@ -501,7 +514,7 @@ def validate_plugin_mirror(root: Path) -> list[dict[str, str]]:
                 "packaged runtime script set must contain exactly the runtime helpers",
             )
         )
-    for name in RUNTIME_HELPERS:
+    for name in sorted(expected_scripts):
         errors.extend(
             _compare_mirror_file(
                 root,

@@ -29,6 +29,10 @@ LOCAL_KINDS = {
     ".markdown": "markdown",
     ".txt": "text",
     ".pptx": "pptx-template",
+    ".png": "reference-image",
+    ".jpg": "reference-image",
+    ".jpeg": "reference-image",
+    ".webp": "reference-image",
 }
 DOI_VALUE = r"10\.\d{4,9}/\S+"
 DOI = re.compile(rf"^({DOI_VALUE})$", re.IGNORECASE)
@@ -324,11 +328,23 @@ def preflight(
     input_value: str,
     output_value: str,
     *,
+    reference_value: str | None = None,
     create_output: bool = False,
     native_authoring: bool = False,
     native_pdf: bool = False,
 ) -> dict[str, Any]:
     source, warnings, errors = classify_source(input_value)
+    reference = None
+    if reference_value:
+        reference, reference_warnings, reference_errors = classify_source(reference_value)
+        warnings.extend(f"Reference: {item}" for item in reference_warnings)
+        if reference_errors:
+            errors.extend(f"Reference: {item}" for item in reference_errors)
+        elif reference["kind"] not in {"pdf", "pptx-template", "reference-image"}:
+            warnings.append(
+                "Reference input is readable, but only a PDF, PPTX, or image is used "
+                "for visual and narrative style extraction."
+            )
     capabilities = detect_capabilities()
 
     if native_authoring:
@@ -369,6 +385,7 @@ def preflight(
     return {
         "ok": not errors,
         "source": source,
+        "reference": reference,
         "output": output,
         "capabilities": capabilities,
         "warnings": warnings,
@@ -401,6 +418,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("input", metavar="INPUT")
     parser.add_argument("--output", required=True, metavar="PATH")
     parser.add_argument(
+        "--reference",
+        metavar="PATH",
+        help="Optional reference PDF, PPTX, or slide image for visual and narrative analysis.",
+    )
+    parser.add_argument(
         "--create-output",
         action="store_true",
         help="Create the output directory and missing parents after other checks pass.",
@@ -432,6 +454,7 @@ def main(argv: list[str] | None = None) -> int:
     result = preflight(
         args.input,
         args.output,
+        reference_value=args.reference,
         create_output=args.create_output,
         native_authoring=args.native_authoring,
         native_pdf=args.native_pdf,

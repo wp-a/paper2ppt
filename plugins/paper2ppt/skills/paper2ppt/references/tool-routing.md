@@ -27,6 +27,14 @@ Use `--json` for the stable `ok`, `source`, `output`, `capabilities`, `warnings`
 
 When the baseline fails only because `python-pptx` is missing, inspect the native capability contract. Rerun with `--native-authoring` only after confirming editable PPTX authoring, speaker notes, artifact reopening, and QA support. For an available local PDF missing PyMuPDF, add `--native-pdf` only after confirming page-grounded text and figure extraction. If both dependencies are missing and both native contracts qualify, use both flags. Each flag records a warning and bypasses only its named dependency; source and output failures remain fatal.
 
+For a selectable-text local PDF, create a page index after preflight:
+
+```text
+python "<SKILL_DIR>/scripts/extract_source.py" INPUT.pdf --output PATH/source_index.json
+```
+
+Use this index for the evidence audit. A native parser can feed the same helper contract by returning `schema_version`, `source`, and page-numbered `pages` fields.
+
 ## Capability matrix
 
 | Need | Preferred capability | Fallback | Accept only when |

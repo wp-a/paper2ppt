@@ -19,13 +19,16 @@ Use this reference after preflight. Keep the root Skill's evidence and output co
 Maintain this checklist while working:
 
 - [ ] Preflight input, authoring path, output path, and renderer.
+- [ ] For a selectable-text local PDF, extract page-indexed text and record a source fingerprint.
 - [ ] Classify source sufficiency.
 - [ ] Extract metadata, argument, evidence, and limits.
 - [ ] Complete the claim-to-source ledger.
+- [ ] Attach a short source excerpt and page/figure/table location to each result claim.
 - [ ] Select a paper-type arc or follow the supplied structure or repair scope.
 - [ ] Select only evidence-bearing figures and record provenance.
 - [ ] Build the editable PPTX and speaker notes.
 - [ ] Run content, structural, and available visual QA.
+- [ ] Run the literal evidence audit and save `evidence_map.json` when page-indexed source text is available.
 - [ ] Revise failures and rerun affected checks.
 - [ ] Deliver only the minimal output set.
 
@@ -38,6 +41,7 @@ Maintain this checklist while working:
 5. Prove that an editable PPTX can be authored before spending time on full analysis.
 6. Detect a renderer separately; authoring success does not prove visual quality.
 7. Record `full-paper`, `partial-paper`, or `notes-only` before extracting claims.
+8. For a selectable-text local PDF, use the packaged `extract_source.py` helper to create a page-indexed source file. Keep the source filename and SHA-256 fingerprint with the run. For other source forms, use the active parser and preserve available page or section anchors in the same index shape where practical.
 
 ## 2. Extract the source
 
@@ -81,6 +85,8 @@ Create an internal ledger before drafting slides. Use one row per candidate clai
 | Caveat | Missing control, uncertainty, scope, or access limitation |
 | Destination | Planned slide number or excluded |
 
+In the machine-readable slide plan, give result slides an `evidence` array. Each evidence item contains a short exact `excerpt`, a `source_location` with page and optional section/figure/table, and a `support_level`. Numeric claims refer to an item with `evidence_index`. Keep exact excerpts in the working plan. The exported evidence map stores their hashes and locations instead of duplicating source passages.
+
 Reject or narrow any claim without adequate support. Keep the ledger internal unless the user requests it; summarize unresolved mapping issues in `qa_report.md`.
 
 ## 4. Plan the evidence arc
@@ -88,11 +94,12 @@ Reject or narrow any claim without adequate support. Keep the ledger internal un
 1. Classify the paper. Read [the paper-type routes](paper-types.md) when the user has not fixed the narrative or slide plan and the task is not a narrow repair; otherwise follow the supplied structure or repair scope.
 2. State the audience's final takeaway in one sentence.
 3. Allocate the slide budget across problem, gap, approach, evidence, validation, limitations, and implications.
-4. Default to 12-16 slides for 15-20 minutes, but adapt to requested duration and complexity.
+4. Default to a maximum of 12 slides for 15-20 minutes, but adapt to requested duration and complexity.
 5. Write conclusion-style titles that make bounded claims.
 6. Assign one main claim and its ledger entries to each result slide.
-7. Prefer a dedicated slide over shrinking dense multi-panel evidence below presentation readability.
-8. Remove slides that only repeat chronology, decorate the deck, or lack supported evidence.
+7. Associate every displayed numeric callout with the evidence item that supports it.
+8. Prefer a dedicated slide over shrinking dense multi-panel evidence below presentation readability.
+9. Remove slides that only repeat chronology, decorate the deck, or lack supported evidence.
 
 Treat the plan as a hypothesis. Change it when the evidence forms a clearer arc.
 
@@ -144,6 +151,16 @@ Keep citations and technical labels legible. Preserve important English terms wh
 
 ## 7. Run the QA loop
 
+### Evidence and numeric QA
+
+When page-indexed source text is available, run the packaged audit:
+
+```text
+python "<SKILL_DIR>/scripts/evidence_audit.py" PATH/source_index.json PLAN.json --output PATH/evidence_map.json
+```
+
+The audit checks that cited excerpts occur in the extracted source, verifies cited page numbers, and checks numeric literals against their cited excerpt. A mismatch blocks delivery until corrected. This does not prove semantic entailment, so a reviewer must still confirm that the paper passage supports the paraphrase and that qualifications were retained. If text extraction is incomplete, inspect the source page directly and report the limitation.
+
 ### Content QA
 
 - Trace every slide claim back to the ledger.
@@ -180,4 +197,4 @@ Write `qa_report.md` with:
 - unsupported candidates removed or narrowed;
 - remaining limitations and unperformed checks.
 
-Deliver `presentation_zh.pptx` and `qa_report.md` by default. When the user explicitly requests another language, use `presentation_<language-code>.pptx`. Add `asset_manifest.md` and `assets/` only when assets were extracted. Do not add PDF, XLSX, outline, script, or source-map outputs unless requested.
+Deliver `presentation_zh.pptx`, `qa_report.md`, and `run_config.yaml` by default. Add `evidence_map.json` when source evidence can be indexed, and add `asset_manifest.md` plus `assets/` only when assets were extracted. When the user explicitly requests another language, use `presentation_<language-code>.pptx`. Keep the talk script in native slide notes unless the user asks for a separate Markdown file. Do not add PDF or XLSX by default.

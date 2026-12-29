@@ -1,0 +1,30 @@
+{
+  "slides": [
+    {
+      "title": "总体分数掩盖了任务类型差异",
+      "kind": "result",
+      "claim": "模型在不同任务类型上的得分差异明显",
+      "claim_type": "performance by task type",
+      "evidence_shown": "Figure 2 按任务类型的得分条形图",
+      "source": "FinTrace Figure 2",
+      "limit": "任务类型样本量不均衡，不能据此推断真实使用频率",
+      "speaker_notes": "先说明任务类型差异，再指出样本量不均衡的限制，最后转入总体排名。",
+      "chart_type": "performance_by_category",
+      "numbers": [{"value": 0.72, "metric": "平均得分", "population": "13 个模型", "unit": "分数区间 0–1"}],
+      "visual": {"width": 6.2, "height": 3.1}
+    },
+    {
+      "title": "模型排名",
+      "kind": "benchmark",
+      "claim": "Claude 4.6 位列前 6，共 13 个模型",
+      "claim_type": "ranking",
+      "evidence_shown": "前 6 个模型的横向条形图，并标注 Top 6 of 13 models",
+      "source": "FinTrace Table 3",
+      "limit": "未展示的 7 个模型仍参与整体排名",
+      "speaker_notes": "先读排名范围，再解释总分指标，最后提醒听众未展示模型仍在分母中。",
+      "chart_type": "ranking",
+      "numbers": [{"value": 0.728, "metric": "FinTrace 总分", "population": "13 个模型", "score_range": "0–1"}],
+      "visual": {"width": 6.0, "height": 3.0}
+    }
+  ]
+}
