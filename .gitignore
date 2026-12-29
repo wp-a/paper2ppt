@@ -12,6 +12,13 @@ scratch/
 rendered/
 *.tmp
 .DS_Store
+build/
+test_assets/
+.work/
+.env
+.env.*
+.dev-deps/
+*.log
 
 # Curated example deliverables belong in version control.
 !examples/output/

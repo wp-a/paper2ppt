@@ -2,6 +2,28 @@
 
 本文件记录 Paper2PPT 的用户可见变化。格式参考 Keep a Changelog，版本遵循 Semantic Versioning。
 
+## [Unreleased] — portable-workflow development branch
+
+### Added
+
+- 新增桌面表单与 Windows 双击入口，支持页面和备注分别设置中英文。
+- 新增兼容模型接口与 Agent 交接两条运行路径，保留原有 Skill 和插件。
+- 新增七类论文路线、候选证据排序、逐项内容取舍和可选结尾设置。
+- 新增本地与开放 PDF、arXiv、DOI 网页和补充材料处理。参考材料独立于原文证据。
+- 新增可编辑文本、流程、表格、柱状图与嵌入备注，独立讲稿按需导出。
+- 新增原文摘录与数字核对、页数和文字容量约束、时长估算、配置与指纹记录。
+- 新增离线流程测试与 A/B 产物核对工具。该工具不自动判断科学质量或宣布胜者。
+
+### Fixed
+
+- 修复 arXiv 标识匹配，以及数字紧贴中文时可能漏检的问题。
+- 百分比和百分点分别核对，拦截无穷值与无效计划字段。
+
+### Known limitations
+
+- 开发版本尚无真实模型全文生成的本轮验证。扫描件需先 OCR，PPTX 参考暂只提取文字顺序。
+- 实际预览需要 LibreOffice。自动摘录匹配不能替代科学语义审阅和视觉审阅。
+
 ## [0.1.0] - 2026-07-15
 
 ### Added
@@ -26,3 +48,16 @@
 - 移除只输出大纲即可完成、未核验完整来源却声称全文分析、以及缺少 renderer 却声称 visual QA 通过的交付路径。
 
 [0.1.0]: https://github.com/wp-a/paper2ppt/releases/tag/v0.1.0
+## Local improvement for the FinTrace test
+
+- Added an evidence-to-visual alignment check for result slides.
+- Added a narrative audit that compares each result title, exhibit, source label, and speaker note.
+- Added readability checks for figure labels, axes, legends, and partial rankings.
+- Added an explicit `Top N of M models` label when a ranking is truncated.
+- Added a reusable reference-deck narrative spine with anchor example, benchmark context, findings, robustness checks, training pipeline, aligned before/after metrics, takeaways, and context-dependent resource/discussion slides.
+- Added `scripts/narrative_audit.py`, examples, and unit tests for claim-to-evidence completeness, metric context, chart/claim alignment, ranking scope, and minimum visual dimensions.
+- Added optional `--reference` preflight input for a reference PDF, PPTX, or slide image.
+- Added speaker-notes presence checks and machine-readable JSON audit output for local app integration.
+- Added page-indexed PDF text extraction with SHA-256 source fingerprinting, plus a slide evidence audit for excerpt, page, and displayed-number links.
+- Kept percentage-valued callouts distinct from plain numbers in the literal numeric audit, including percentage-point wording.
+- Added evidence and run-configuration format guidance, and changed the active default slide cap to 12 while keeping it user-adjustable.\n

@@ -11,12 +11,12 @@
 
 **Turn a scientific paper into an editable, traceable Chinese PPTX with speaker notes and explicit quality checks.**
 
-Paper2PPT is an Agent Skill for Codex and Claude Code. It structures a presentation around the paper's argument and evidence instead of copying section order. The default is a 12-16 slide Simplified Chinese deck for a 15-20 minute research talk.
+Paper2PPT is an Agent Skill for Codex and Claude Code. It structures a presentation around the paper's argument and evidence instead of copying section order. It defaults to a 12-slide cap for a 15-20 minute Simplified Chinese research talk. Users can adjust the cap to fit the duration and paper complexity.
 
 ## Quick start
 
 ```bash
-git clone https://github.com/wp-a/paper2ppt.git
+git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git
 mkdir -p ~/.agents/skills
 cp -R paper2ppt/plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
 ```
@@ -26,6 +26,17 @@ Start a new Codex task and prompt: `Use $paper2ppt to turn this paper into a 15-
 <img alt="Paper2PPT real output overview" src="examples/showcase/overview.png" width="100%">
 
 <a href="examples/output/paper2ppt-example-zh.pptx">Download the editable example PPTX</a> · <a href="examples/output/qa_report.md">Read its QA report</a> · <a href="examples/output/asset_manifest.md">Inspect its asset manifest</a>
+
+## Portable application in this development branch
+
+This development fork preserves wp-a/paper2ppt history and MIT attribution.
+It adds a desktop form, a portable OpenAI-compatible model adapter, an
+agent-handoff workflow, explicit content selection and native editable charts.
+Run python scripts/run_app.py gui after installing requirements.txt, or
+double-click launch.bat on Windows. Speaker notes are embedded by default.
+See [the application workflow](references/application.md) and
+[implementation status](docs/goal-status.md). This is a development build.
+Live-provider generation and full visual review are still pending validation.
 
 ## Why Paper2PPT
 
@@ -100,6 +111,8 @@ Preflight records language, audience, duration, detail, and template requirement
 output/<paper-slug>/
 ├── presentation_zh.pptx
 ├── qa_report.md
+├── evidence_map.json      # when page-indexed source evidence is available
+├── run_config.yaml        # selected talk settings and source fingerprint
 ├── asset_manifest.md       # only when assets were extracted
 └── assets/                 # only when assets were extracted
 ```

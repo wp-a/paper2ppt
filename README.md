@@ -11,12 +11,14 @@
 
 **把学术论文转成可编辑、可溯源、带讲稿并经过质量检查的中文 PPTX。**
 
-Paper2PPT 是一个兼容 Codex 与 Claude Code 的 Agent Skill。它读取论文的论证链和证据，而不是机械照搬章节目录；默认生成适合 15-20 分钟汇报的 12-16 页简体中文幻灯片。
+Paper2PPT 是一个兼容 Codex 与 Claude Code 的 Agent Skill。它读取论文的论证链和证据，而不是机械照搬章节目录；默认使用 12 页上限，适合 15-20 分钟的简体中文汇报。用户可以按时长和论文复杂度调整页数。
 
 ## 快速开始
 
+### 安装本分支改进版
+
 ```bash
-git clone https://github.com/wp-a/paper2ppt.git
+git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git
 mkdir -p ~/.agents/skills
 cp -R paper2ppt/plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
 ```
@@ -26,6 +28,14 @@ cp -R paper2ppt/plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
 <img alt="Paper2PPT 真实输出总览" src="examples/showcase/overview.png" width="100%">
 
 <a href="examples/output/paper2ppt-example-zh.pptx">下载可编辑示例 PPTX</a> · <a href="examples/output/qa_report.md">查看 QA 报告</a> · <a href="examples/output/asset_manifest.md">查看素材清单</a>
+
+## 本开发分支新增桌面工具
+
+本分支基于 wp-a/paper2ppt 增量开发，保留原作者、许可与历史。新增桌面表单、兼容模型 API、Agent 交接模式、内容取舍记录和可编辑图表生成。尚未发布稳定版本，真实模型效果和完整视觉质量仍需验证。
+
+首次安装 Python 3.10+ 后，安装 requirements.txt 中的依赖。Windows 可双击 launch.bat 打开表单，其他平台可运行 python scripts/run_app.py gui。自动生成使用你选择的兼容模型接口，不默认绑定服务商。也可以点击“准备给其他 Agent”，由当前助手分析，再导入页面计划生成 PPT，无需额外 API 密钥。
+
+页面与备注语言可分别指定。默认 12 页上限，支持时长建议、补充 PDF、参考 PDF/PPT/截图、开放环节、资源页和附录。讲稿默认仅写入备注。完整说明见 [应用使用说明](references/application.md)，逐项目标与限制见 [目标核对表](docs/goal-status.md)。
 
 ## 为什么是 Paper2PPT
 
@@ -100,6 +110,8 @@ Codex 也可在 `/plugins` 或桌面端 Plugins 页面选择 Paper2PPT；安装�
 output/<paper-slug>/
 ├── presentation_zh.pptx
 ├── qa_report.md
+├── evidence_map.json      # 有可索引的来源证据时生成
+├── run_config.yaml        # 记录本次分享设置与来源指纹
 ├── asset_manifest.md       # 仅在提取了素材时生成
 └── assets/                 # 仅在提取了素材时生成
 ```
