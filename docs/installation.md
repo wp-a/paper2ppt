@@ -1,5 +1,7 @@
 # Paper2PPT 安装与迁移
 
+本 fork 的改进功能位于 `feat/portable-paper-workflow` 开发分支。下载时选择该分支，或运行 `git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git`。桌面入口与配置见 [应用使用说明](../references/application.md)。下文保留上游插件安装说明与署名。
+
 Paper2PPT 同时提供直接 Skill 与插件两种安装方式。两者包含同一套 `SKILL.md`、`references/` 和 `scripts/`；插件另外携带客户端 manifest、版本和安装界面元数据。个人只需要一种方式，重复安装可能让客户端显示两个同名 Skill。
 
 ## 前置条件

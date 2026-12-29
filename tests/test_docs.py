@@ -46,7 +46,7 @@ def test_chinese_readme_first_viewport_has_positioning_badges_quickstart_and_mon
     assert "可编辑" in first_viewport and "可溯源" in first_viewport
     assert "img.shields.io" in first_viewport
     assert "快速开始" in first_viewport
-    assert "git clone https://github.com/wp-a/paper2ppt.git" in first_viewport
+    assert "git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git" in first_viewport
     assert "examples/showcase/overview.png" in first_viewport
 
 

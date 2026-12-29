@@ -15,10 +15,10 @@ Paper2PPT 是一个兼容 Codex 与 Claude Code 的 Agent Skill。它读取论�
 
 ## 快速开始
 
-### 原项目 Skill 安装方式
+### 安装本分支改进版
 
 ```bash
-git clone https://github.com/wp-a/paper2ppt.git
+git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git
 mkdir -p ~/.agents/skills
 cp -R paper2ppt/plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
 ```

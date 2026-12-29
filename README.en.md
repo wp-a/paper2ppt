@@ -16,7 +16,7 @@ Paper2PPT is an Agent Skill for Codex and Claude Code. It structures a presentat
 ## Quick start
 
 ```bash
-git clone https://github.com/wp-a/paper2ppt.git
+git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git
 mkdir -p ~/.agents/skills
 cp -R paper2ppt/plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
 ```
