@@ -79,4 +79,3 @@ For a narrow existing-deck audit or repair, load only guidance relevant to the r
 - A figure can support a claim only when the figure type matches the claim type. Distribution figures support coverage or composition claims. Performance figures support performance claims. Pipeline figures support process claims.
 - A cover may use a paper figure only when its key subject and labels remain recognizable at thumbnail size. Otherwise use a simplified editable concept graphic and move the dense source figure to a content slide.
 - If an imported slide is revised, remove or cover the old title, footer, source line, and notes before adding replacements. Do not leave duplicate page furniture in the exported deck.
-
