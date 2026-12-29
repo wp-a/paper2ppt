@@ -4,6 +4,8 @@ Run three distinct layers: `content QA`, `structural QA`, and `visual QA`. Recor
 
 ## 1. content QA
 
+When page-indexed source text exists, run `evidence_audit.py` and require a clean result before recording content QA as pass. The audit checks excerpt presence, cited page alignment, and numeric literal matches. It is a deterministic guardrail rather than a semantic fact checker. Review whether each excerpt supports its paraphrase and whether comparison groups, qualifiers, and limitations were retained.
+
 - Verify every substantive slide claim against the claim-to-source map.
 - Confirm source sufficiency supports the level of interpretation; narrow or remove materially unsupported claims.
 - Recheck numbers, units, denominators, cohort sizes, dataset splits, baselines, statistics, confidence intervals, and qualifiers against the source.
@@ -12,6 +14,7 @@ Run three distinct layers: `content QA`, `structural QA`, and `visual QA`. Recor
 - Distinguish association from causation and observation from interpretation. Preserve the paper's uncertainty and causal language.
 - Label every inference, synthesis, and permitted reconstruction. Confirm every reconstructed component and relationship is source-supported.
 - Verify each result slide has a source label and notes explaining the evidence, interpretation, limitations, and transition.
+- Confirm `evidence_map.json` matches the final slide plan and maps visible numeric callouts to their cited excerpts.
 - Include material limitations, failure cases, competing explanations, and boundaries of generalization.
 
 Pass `content QA` only when the evidence chain is supportable and no material contradiction remains.
@@ -39,6 +42,7 @@ any path that aliases the input deck.
 - Validate media files, content types, slide relationships, image relationships, and notes relationships; report orphaned or missing parts.
 - Confirm required speaker notes and source labels are present on every result slide.
 - Confirm `presentation_zh.pptx` or the requested language variant and `qa_report.md` exist; require `asset_manifest.md` and `assets/` only when assets were extracted.
+- Confirm `run_config.yaml` records the selected language, audience, setting, duration, page cap, discussion and resource choices, appendix choice, and reference-input choice.
 - Flag obviously out-of-bounds objects, negative coordinates, zero-size shapes, and objects wholly outside the slide canvas.
 - Confirm no external, temporary, or broken asset reference is required to open the deck.
 
