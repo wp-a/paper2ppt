@@ -9,34 +9,80 @@
   <img alt="Codex and Claude Code" src="https://img.shields.io/badge/Codex%20%2B%20Claude%20Code-compatible-334155">
 </p>
 
-**Turn a scientific paper into an editable, traceable Chinese PPTX with speaker notes and explicit quality checks.**
+**Turn a paper's research question, methods and findings into an editable, traceable presentation with speaker notes.**
 
-Paper2PPT is an Agent Skill for Codex and Claude Code. It structures a presentation around the paper's argument and evidence instead of copying section order. It defaults to a 12-slide cap for a 15-20 minute Simplified Chinese research talk. Users can adjust the cap to fit the duration and paper complexity.
+Paper2PPT works with Codex and Claude Code and also includes a desktop form and a compatible model API workflow. It organizes slides around evidence, with method diagrams, result comparisons and explicit limitations. Defaults are Simplified Chinese and a 12-slide total cap, adjustable for the audience, duration and paper complexity.
+
+## Output showcase
+
+The following **12-slide cultural-artifact popularity prediction presentation** was rendered from an actual final PPTX created through the improved local agent workflow.
+
+<img alt="Actual 12-slide output covering the research question, methods, results and limitations" src="examples/showcase/ikem/montage.png" width="100%">
+
+| Method overview | Main results and error analysis |
+| --- | --- |
+| <img alt="Two-stage method diagram" src="examples/showcase/ikem/slide-04.png" width="100%"> | <img alt="Metrics, classification outcomes and error analysis" src="examples/showcase/ikem/slide-08.png" width="100%"> |
+
+| Ablation experiments | Interpretability and failure cases |
+| --- | --- |
+| <img alt="Knowledge injection and fusion ablations" src="examples/showcase/ikem/slide-10.png" width="100%"> | <img alt="Correct and incorrect predictions with heatmaps" src="examples/showcase/ikem/slide-11.png" width="100%"> |
+
+See [provenance and validation scope](examples/showcase/ikem/README.md). This illustrates one output. General performance and independent A/B results remain unestablished. Scientific figures remain images, and object editability depends on the authoring tool.
 
 ## Quick start
 
+### Get the development branch
+
 ```bash
 git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git
-mkdir -p ~/.agents/skills
-cp -R paper2ppt/plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
+cd paper2ppt
 ```
 
-Start a new Codex task and prompt: `Use $paper2ppt to turn this paper into a 15-minute Chinese journal-club deck.`
+### Use the Skill
 
-<img alt="Paper2PPT real output overview" src="examples/showcase/overview.png" width="100%">
+Copy the complete Skill directory. For Codex in Bash / Git Bash, run the following.
 
-<a href="examples/output/paper2ppt-example-zh.pptx">Download the editable example PPTX</a> · <a href="examples/output/qa_report.md">Read its QA report</a> · <a href="examples/output/asset_manifest.md">Inspect its asset manifest</a>
+```bash
+mkdir -p ~/.agents/skills
+cp -R plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
+```
 
-## Portable application in this development branch
+For Windows PowerShell, use the following.
 
-This development fork preserves wp-a/paper2ppt history and MIT attribution.
-It adds a desktop form, a portable OpenAI-compatible model adapter, an
-agent-handoff workflow, explicit content selection and native editable charts.
-Run python scripts/run_app.py gui after installing requirements.txt, or
-double-click launch.bat on Windows. Speaker notes are embedded by default.
-See [the application workflow](references/application.md) and
-[implementation status](docs/goal-status.md). This is a development build.
-Live-provider generation and full visual review are still pending validation.
+```powershell
+New-Item -ItemType Directory -Force "$HOME/.agents/skills" | Out-Null
+Copy-Item -Recurse -Force plugins/paper2ppt/skills/paper2ppt "$HOME/.agents/skills/"
+```
+
+Start a new task, attach the paper and ask `Use $paper2ppt to create a 15-minute Chinese journal-club presentation. Focus on the research question, core method, main findings and important limitations. Use at most 12 slides.`
+
+### Use the desktop form
+
+Install Python 3.10+ and run these commands from the repository directory.
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/run_app.py gui
+```
+
+On Windows, you can also double-click `launch.bat` after installing dependencies. Configure slide and notes languages separately, audience, duration, page cap, supplements and references.
+
+- **Automatic model mode** uses your configured compatible endpoint, model and API key.
+- **Agent handoff mode** prepares source evidence and a generation request for an existing assistant. Import its slide plan to generate the deck without configuring an additional model API key.
+
+See [application workflow](references/application.md), [installation](docs/installation.md) and [implementation status](docs/goal-status.md).
+
+## Current improvements
+
+This development fork builds on [wp-a/paper2ppt](https://github.com/wp-a/paper2ppt), preserving its authorship, MIT license and repository history.
+
+- Organize content around research questions and findings, with explicit keep, omit and appendix decisions.
+- Support editable text, diagrams, tables and charts, with evidence-to-visual alignment checks.
+- Check figure labels, axes, legends, partial ranking scope and metric context.
+- Keep speaker notes, exact excerpts, page references, asset provenance and run configuration.
+- Offer Skill / plugin, desktop, compatible API and agent-handoff workflows.
+
+This remains a development build. The showcase uses the agent authoring workflow. The desktop renderer has its own bounded layout capabilities. Broader live-model evaluation and a complete independent A/B comparison remain pending.
 
 ## Why Paper2PPT
 
@@ -84,9 +130,9 @@ The Agent Skills specification defines the package format, not one universal dis
 The plugin at `plugins/paper2ppt/` contains both `.codex-plugin` and `.claude-plugin` manifests. Add the repository as a marketplace, then install it from Codex `/plugins` or the desktop Plugins page. Claude Code supports a complete command-line flow:
 
 ```bash
-codex plugin marketplace add wp-a/paper2ppt
+codex plugin marketplace add Ameliai7/paper2ppt
 codex plugin add paper2ppt@personal
-claude plugin marketplace add wp-a/paper2ppt
+claude plugin marketplace add Ameliai7/paper2ppt
 claude plugin install paper2ppt@paper2ppt
 ```
 
@@ -131,15 +177,18 @@ PDFs, outlines, scripts, and figure plans are optional and generated only when r
 
 Any unresolved content or structural failure produces `blocked`. `structurally-verified-with-disclosure` is allowed only when content and structure pass but visual QA is unavailable solely because no renderer exists.
 
-## Reproducible example
+## Openly licensed example download
 
-The showcase uses a CC BY 4.0 open-access paper. It includes a nine-slide editable Chinese PPTX, notes on every slide, an asset manifest, and a full-slide render review using LibreOffice and Poppler.
+The original example uses a CC BY 4.0 open-access paper and includes a 9-slide editable Chinese deck, notes, an asset manifest and a QA report. This download is separate from the new 12-slide showcase above.
 
-| Method | Main result | Evidence boundary |
-| --- | --- | --- |
-| <img alt="Editable method slide" src="examples/showcase/slide-04-method.png" width="100%"> | <img alt="Main result slide" src="examples/showcase/slide-05-results.png" width="100%"> | <img alt="Study boundary slide" src="examples/showcase/slide-08-boundaries.png" width="100%"> |
+[Download the original editable PPTX](examples/output/paper2ppt-example-zh.pptx) · [QA report](examples/output/qa_report.md) · [Asset manifest](examples/output/asset_manifest.md) · [Source and license](examples/source/README.md)
 
-See the <a href="examples/source/README.md">source and license metadata</a>.
+<details>
+<summary>View the original openly licensed example</summary>
+
+<img alt="Original 9-slide openly licensed example" src="examples/showcase/overview.png" width="100%">
+
+</details>
 
 ## How it differs
 
@@ -178,4 +227,6 @@ See <a href="docs/maintenance.md">maintenance</a> and the <a href="CHANGELOG.md"
 
 ## License
 
-<a href="LICENSE">MIT</a>. Example paper figures retain their original CC BY 4.0 license and attribution; see the <a href="examples/output/asset_manifest.md">asset manifest</a>.
+<a href="LICENSE">MIT</a>. Original open-access example paper figures retain their original CC BY 4.0 license and attribution; see the <a href="examples/output/asset_manifest.md">asset manifest</a>.
+
+See the [new showcase provenance and rights scope](examples/showcase/ikem/README.md). The repository MIT license does not automatically cover third-party papers and images.

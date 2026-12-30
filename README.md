@@ -9,33 +9,85 @@
   <img alt="Codex and Claude Code" src="https://img.shields.io/badge/Codex%20%2B%20Claude%20Code-compatible-334155">
 </p>
 
-**把学术论文转成可编辑、可溯源、带讲稿并经过质量检查的中文 PPTX。**
+**把论文中的研究问题、方法和关键发现，组织成可编辑、可溯源、带讲稿的学术汇报 PPT。**
 
-Paper2PPT 是一个兼容 Codex 与 Claude Code 的 Agent Skill。它读取论文的论证链和证据，而不是机械照搬章节目录；默认使用 12 页上限，适合 15-20 分钟的简体中文汇报。用户可以按时长和论文复杂度调整页数。
+Paper2PPT 兼容 Codex 与 Claude Code，也提供桌面表单和兼容模型 API 的运行方式。围绕论文证据安排叙事，用流程图讲方法，用数据对比讲结果，用明确的研究边界收束结论。默认简体中文、总页数上限 12 页，可按听众、时长和论文复杂度调整。
+
+## 效果展示
+
+以下为本地改进流程生成的 **12 页文物热度预测论文汇报**，图片来自最终 PPTX 的实际渲染。统一的配色与文字层级贯穿研究问题、两阶段方法、主结果、消融实验和可解释性分析。
+
+<img alt="新版实际输出总览，包含研究问题、方法流程、实验结果与研究边界等 12 页" src="examples/showcase/ikem/montage.png" width="100%">
+
+| 方法流程 | 主结果与误差分析 |
+| --- | --- |
+| <img alt="两阶段方法流程，将领域知识迁移与图文对齐分开呈现" src="examples/showcase/ikem/slide-04.png" width="100%"> | <img alt="主结果页，包含指标、分类结果和误差解释" src="examples/showcase/ikem/slide-08.png" width="100%"> |
+
+| 消融实验 | 可解释性与失败案例 |
+| --- | --- |
+| <img alt="消融实验页，分别对比知识注入与融合机制" src="examples/showcase/ikem/slide-10.png" width="100%"> | <img alt="可解释性页，保留正确识别与错误识别案例" src="examples/showcase/ikem/slide-11.png" width="100%"> |
+
+[查看展示来源与验证范围](examples/showcase/ikem/README.md)。这是一次实际产出的展示，尚不能据此推断所有论文的生成效果或独立 A/B 评测结论。科学原图保留为图片，文本和示意元素的可编辑程度取决于所用制作工具。
 
 ## 快速开始
 
-### 安装本分支改进版
+### 获取当前开发分支
 
 ```bash
 git clone --branch feat/portable-paper-workflow https://github.com/Ameliai7/paper2ppt.git
-mkdir -p ~/.agents/skills
-cp -R paper2ppt/plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
+cd paper2ppt
 ```
 
-在新的 Codex 任务中输入：`使用 $paper2ppt 把这篇论文做成 15 分钟中文组会 PPT。`
+### 在 Agent 中使用
 
-<img alt="Paper2PPT 真实输出总览" src="examples/showcase/overview.png" width="100%">
+将完整 Skill 目录复制到客户端的技能目录。以下为 Codex 的 Bash / Git Bash 示例。
 
-<a href="examples/output/paper2ppt-example-zh.pptx">下载可编辑示例 PPTX</a> · <a href="examples/output/qa_report.md">查看 QA 报告</a> · <a href="examples/output/asset_manifest.md">查看素材清单</a>
+```bash
+mkdir -p ~/.agents/skills
+cp -R plugins/paper2ppt/skills/paper2ppt ~/.agents/skills/
+```
 
-## 本开发分支新增桌面工具
+Windows PowerShell 可使用以下命令。
 
-本分支基于 wp-a/paper2ppt 增量开发，保留原作者、许可与历史。新增桌面表单、兼容模型 API、Agent 交接模式、内容取舍记录和可编辑图表生成。尚未发布稳定版本，真实模型效果和完整视觉质量仍需验证。
+```powershell
+New-Item -ItemType Directory -Force "$HOME/.agents/skills" | Out-Null
+Copy-Item -Recurse -Force plugins/paper2ppt/skills/paper2ppt "$HOME/.agents/skills/"
+```
 
-首次安装 Python 3.10+ 后，安装 requirements.txt 中的依赖。Windows 可双击 launch.bat 打开表单，其他平台可运行 python scripts/run_app.py gui。自动生成使用你选择的兼容模型接口，不默认绑定服务商。也可以点击“准备给其他 Agent”，由当前助手分析，再导入页面计划生成 PPT，无需额外 API 密钥。
+新建任务，附上论文并输入以下提示。
 
-页面与备注语言可分别指定。默认 12 页上限，支持时长建议、补充 PDF、参考 PDF/PPT/截图、开放环节、资源页和附录。讲稿默认仅写入备注。完整说明见 [应用使用说明](references/application.md)，逐项目标与限制见 [目标核对表](docs/goal-status.md)。
+```text
+使用 $paper2ppt 把这篇论文做成 15 分钟中文组会 PPT。
+重点讲清研究问题、核心方法和主要发现，保留重要局限，总页数不超过 12 页。
+```
+
+### 使用桌面表单
+
+需要 Python 3.10+。在仓库目录安装依赖后启动。
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/run_app.py gui
+```
+
+Windows 也可在安装依赖后双击 `launch.bat`。桌面表单可设置听众、时长、页数、页面语言与备注语言，以及补充材料和参考样式。
+
+- **自动模型模式**使用用户指定的兼容模型接口，需要配置对应服务的模型与 API 密钥。
+- **Agent 交接模式**可点击“准备给其他 Agent”，由已有助手完成证据分析和页面计划，再导入生成，无需额外配置模型 API 密钥。
+
+[应用使用说明](references/application.md) · [安装指南](docs/installation.md) · [目标核对表](docs/goal-status.md)
+
+## 当前改进
+
+本开发分支基于 [wp-a/paper2ppt](https://github.com/wp-a/paper2ppt) 增量开发，保留原作者、MIT 许可与仓库历史。
+
+- **叙事与内容取舍**围绕研究问题和发现安排页面，记录保留、舍弃与放入附录的理由。
+- **方法与结果表达**支持可编辑文本、流程、表格和图表，增加证据与视觉表达的对齐检查。
+- **结果阅读体验**检查图例、坐标轴、标签和局部排名的展示范围，强调指标口径与必要限定。
+- **讲稿与证据追溯**默认将讲稿写入备注，记录原文摘录、页码、素材来源和运行配置。
+- **使用方式**保留 Skill / 插件，并提供桌面表单、兼容模型 API 与 Agent 交接流程。
+
+当前仍为开发版本。新版展示来自 Agent 制作流程，桌面渲染器的版式能力有自己的范围，不保证复现展示中的每种布局。多论文真实模型评测与完整独立 A/B 对照仍需补充。
 
 ## 为什么是 Paper2PPT
 
@@ -83,9 +135,9 @@ Agent Skills 规范定义 Skill 的文件格式，但不规定所有客户端共
 插件安装使用 `plugins/paper2ppt/`，它同时包含 `.codex-plugin` 和 `.claude-plugin` manifest。Codex 通过 marketplace 加入仓库后，在 `/plugins` 或桌面端 Plugins 页面安装；Claude Code 可从仓库 marketplace 安装：
 
 ```bash
-codex plugin marketplace add wp-a/paper2ppt
+codex plugin marketplace add Ameliai7/paper2ppt
 codex plugin add paper2ppt@personal
-claude plugin marketplace add wp-a/paper2ppt
+claude plugin marketplace add Ameliai7/paper2ppt
 claude plugin install paper2ppt@paper2ppt
 ```
 
@@ -130,15 +182,18 @@ output/<paper-slug>/
 
 若内容或结构仍有关键错误，完成状态必须是 `blocked`。只有渲染器确实不可用、且内容与结构均通过时，才允许以 `structurally-verified-with-disclosure` 交付。
 
-## 真实示例
+## 开放许可示例与下载
 
-示例使用 CC BY 4.0 开放获取论文，包含 9 页可编辑中文 PPTX、逐页讲稿、可追溯素材清单，以及 LibreOffice + Poppler 的全页渲染检查。
+另保留原有的 CC BY 4.0 开放获取论文示例，包含 9 页可编辑中文 PPTX、逐页讲稿、素材清单与 QA 报告。此处下载对应原有示例，与首页新版 12 页展示分别管理。
 
-| 方法页 | 结果页 | 边界页 |
-| --- | --- | --- |
-| <img alt="可编辑方法页" src="examples/showcase/slide-04-method.png" width="100%"> | <img alt="主要结果页" src="examples/showcase/slide-05-results.png" width="100%"> | <img alt="研究边界页" src="examples/showcase/slide-08-boundaries.png" width="100%"> |
+[下载可编辑示例 PPTX](examples/output/paper2ppt-example-zh.pptx) · [查看 QA 报告](examples/output/qa_report.md) · [查看素材清单](examples/output/asset_manifest.md) · [论文与许可](examples/source/README.md)
 
-论文与许可信息见 <a href="examples/source/README.md">examples/source</a>。
+<details>
+<summary>查看原有开放许可示例预览</summary>
+
+<img alt="原有 9 页开放许可示例总览" src="examples/showcase/overview.png" width="100%">
+
+</details>
 
 ## 与常见方案的边界
 
@@ -177,4 +232,6 @@ python scripts/inspect_pptx.py examples/output/paper2ppt-example-zh.pptx --requi
 
 ## License
 
-<a href="LICENSE">MIT</a>。示例论文图像保持其原始 CC BY 4.0 许可与署名，详见 <a href="examples/output/asset_manifest.md">asset_manifest.md</a>。
+<a href="LICENSE">MIT</a>。原有开放许可示例论文图像保持其原始 CC BY 4.0 许可与署名，详见 <a href="examples/output/asset_manifest.md">asset_manifest.md</a>。
+
+新版展示的来源与素材许可范围另见 [展示说明](examples/showcase/ikem/README.md)。仓库 MIT 许可不自动覆盖第三方论文与图片。
