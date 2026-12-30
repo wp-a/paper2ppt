@@ -1037,7 +1037,7 @@ def test_injected_replace_failure_preserves_existing_report(
 def test_markdown_escapes_document_derived_shape_names_and_paths(
     tmp_path: Path,
 ) -> None:
-    deck = tmp_path / "deck\n## Injected file heading.pptx"
+    deck = tmp_path / "deck ## Injected file heading.pptx"
     presentation = Presentation()
     slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     shape = slide.shapes.add_textbox(
@@ -1058,6 +1058,7 @@ def test_markdown_escapes_document_derived_shape_names_and_paths(
     assert "\n" not in payload["out_of_bounds"][0]["shape"]
     markdown = report.read_text(encoding="utf-8")
     assert markdown.count("# Paper2PPT structural QA report") == 1
+    assert "deck \\#\\# Injected file heading\\.pptx" in markdown
     assert "\n## Injected" not in markdown
     assert "![remote](" not in markdown
     assert "\\#\\# Injected" in markdown

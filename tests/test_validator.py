@@ -25,7 +25,7 @@ def validator():
 def valid_repo(tmp_path: Path) -> Path:
     destination = tmp_path / "repo"
     ignored = shutil.ignore_patterns(
-        ".git", ".venv", ".pytest_cache", "__pycache__", "docs", "examples", "output"
+        ".git", ".venv", ".pytest_cache", "__pycache__", "examples", "output"
     )
     shutil.copytree(ROOT, destination, ignore=ignored)
     return destination
@@ -441,12 +441,21 @@ def _replace_with_external_symlink(valid_repo: Path, relative: str) -> Path:
     if controlled.is_dir():
         shutil.copytree(controlled, external)
         shutil.rmtree(controlled)
-        controlled.symlink_to(external, target_is_directory=True)
+        _symlink_or_skip(controlled, external, target_is_directory=True)
     else:
         shutil.copy2(controlled, external)
         controlled.unlink()
-        controlled.symlink_to(external)
+        _symlink_or_skip(controlled, external)
     return external
+
+
+def _symlink_or_skip(path: Path, target: Path, *, target_is_directory: bool = False) -> None:
+    try:
+        path.symlink_to(target, target_is_directory=target_is_directory)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip(f"symlink creation unavailable: {error}")
+        raise
 
 
 def test_controlled_skill_symlinks_are_rejected_before_external_read(
@@ -464,7 +473,7 @@ def test_controlled_skill_symlinks_are_rejected_before_external_read(
     for relative in relatives:
         path = valid_repo / relative
         path.unlink()
-        path.symlink_to(external)
+        _symlink_or_skip(path, external)
 
     findings = validator.validate_repository(valid_repo)
 
@@ -793,7 +802,7 @@ def test_historical_plans_and_generated_artifacts_are_excluded_from_legacy_scan(
 ) -> None:
     plan = valid_repo / "docs/plans/history.md"
     output = valid_repo / "output/generated.txt"
-    plan.parent.mkdir(parents=True)
+    plan.parent.mkdir(parents=True, exist_ok=True)
     output.parent.mkdir(parents=True)
     plan.write_text("nature-paper2ppt and default Nature-style", encoding="utf-8")
     output.write_text("nature-paper2ppt and default Nature-style", encoding="utf-8")

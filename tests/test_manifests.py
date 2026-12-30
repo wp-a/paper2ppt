@@ -25,6 +25,15 @@ def packaged(relative: str) -> Path:
     return PACKAGED_SKILL / relative
 
 
+def symlink_or_skip(path: Path, target: Path, *, target_is_directory: bool = False) -> None:
+    try:
+        path.symlink_to(target, target_is_directory=target_is_directory)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip(f"symlink creation unavailable: {error}")
+        raise
+
+
 @pytest.fixture(scope="module")
 def sync_plugin():
     assert SYNC_SCRIPT.is_file()
@@ -203,7 +212,7 @@ def test_sync_rejects_packaged_managed_directory_symlink(
 
     target = root / "plugins" / "paper2ppt" / "skills" / "paper2ppt"
     target.mkdir(parents=True)
-    (target / "references").symlink_to(external, target_is_directory=True)
+    symlink_or_skip(target / "references", external, target_is_directory=True)
 
     try:
         with pytest.raises(RuntimeError, match="unsafe symlink"):
@@ -226,7 +235,7 @@ def test_sync_rejects_packaged_destination_file_symlink(
 
     target = root / "plugins" / "paper2ppt" / "skills" / "paper2ppt"
     target.mkdir(parents=True)
-    (target / "SKILL.md").symlink_to(external_skill)
+    symlink_or_skip(target / "SKILL.md", external_skill)
 
     try:
         with pytest.raises(RuntimeError, match="unsafe symlink"):
@@ -246,7 +255,7 @@ def test_sync_rejects_canonical_reference_symlink(
     (root / "references").mkdir()
     external_reference = external / "workflow.md"
     external_reference.write_text("external sentinel\n", encoding="utf-8")
-    (root / "references" / "workflow.md").symlink_to(external_reference)
+    symlink_or_skip(root / "references" / "workflow.md", external_reference)
 
     try:
         with pytest.raises(RuntimeError, match="unsafe symlink"):
@@ -264,7 +273,7 @@ def test_sync_rejects_packaged_target_ancestor_symlink(
     external.mkdir()
     (root / "SKILL.md").write_text("canonical skill\n", encoding="utf-8")
     (root / "references").mkdir()
-    (root / "plugins").symlink_to(external, target_is_directory=True)
+    symlink_or_skip(root / "plugins", external, target_is_directory=True)
 
     expected_external_target = external / "paper2ppt" / "skills" / "paper2ppt"
     try:

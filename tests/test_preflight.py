@@ -145,6 +145,7 @@ def test_json_result_has_stable_schema(tmp_path: Path) -> None:
     assert list(payload) == [
         "ok",
         "source",
+        "reference",
         "output",
         "capabilities",
         "warnings",
